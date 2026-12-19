@@ -5,6 +5,7 @@ build/
 .vercel/
 .env
 .env.*
+!.env.example
 *.log
 data/*.sqlite
 data/*.sqlite.tmp

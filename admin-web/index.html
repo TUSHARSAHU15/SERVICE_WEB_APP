@@ -188,7 +188,8 @@
 <div id="modal-root"></div>
 <div id="app"></div>
 <script>
-const API = 'http://localhost:4000/api';
+const API = (window.API_BASE_URL || (new URLSearchParams(location.search).get('api')) || localStorage.getItem('adminApiBase') || 'http://localhost:4000/api').replace(/\/+$/, '');
+const API_ORIGIN = API.replace(/\/api\/?$/, '');
 let token = localStorage.getItem('adminToken');
 const state = { view: 'dashboard', data: {}, filters: {}, page: {} };
 
@@ -301,8 +302,8 @@ function renderLayout() {
     app.innerHTML = `<div class="login-wrap"><div class="login-card">
       <h1>Apna Mistri Admin</h1>
       <p>Sign in to manage your service platform</p>
-      <div class="field"><label>Email</label><input id="email" value="admin@bookingapp.com" /></div>
-      <div class="field"><label>Password</label><input id="password" type="password" value="admin123" /></div>
+      <div class="field"><label>Email</label><input id="email" placeholder="admin@example.com" autocomplete="username" /></div>
+      <div class="field"><label>Password</label><input id="password" type="password" placeholder="••••••••" autocomplete="current-password" /></div>
       <button class="btn btn-primary" style="width:100%" onclick="doLogin()">Sign In</button>
       <p id="err" style="color:var(--danger);margin-top:10px"></p>
     </div></div>`;
@@ -788,7 +789,7 @@ function renderKyc() {
 function viewKyc(id) {
   const k = (state.data.kyc || []).find(x => x.id === id);
   if (!k) return;
-  const img = (url, label) => url ? `<div style="margin-top:10px"><div style="font-size:12px;color:var(--muted);font-weight:600;margin-bottom:4px">${label}</div><img src="http://localhost:4000${url}" style="max-width:100%;max-height:260px;border-radius:10px;border:1px solid var(--border)" /></div>` : '';
+  const img = (url, label) => url ? `<div style="margin-top:10px"><div style="font-size:12px;color:var(--muted);font-weight:600;margin-bottom:4px">${label}</div><img src="${API_ORIGIN}${url}" style="max-width:100%;max-height:260px;border-radius:10px;border:1px solid var(--border)" /></div>` : '';
   let footer = `<button class="btn btn-ghost" onclick="closeModal()">Close</button>`;
   if (k.status !== 'APPROVED') footer += `<button class="btn btn-success" onclick="approveKyc('${k.id}')">Approve</button>`;
   if (k.status !== 'REJECTED') footer += `<button class="btn btn-danger" onclick="rejectKyc('${k.id}')">Reject</button>`;
@@ -844,7 +845,7 @@ async function viewChat(id) {
     <div class="msg-list">
       ${msgs.map(m=>`<div class="msg ${m.sender?.role==='CUSTOMER'?'me':'them'}">
         <div class="meta">${m.sender?.name||'User'} (${m.sender?.role}) · ${fmtDateTime(m.createdAt)}</div>
-        ${m.type==='PHOTO' && m.media ? `<img src="http://localhost:4000${m.media.url}" style="max-width:200px;border-radius:8px" />` : ''}
+        ${m.type==='PHOTO' && m.media ? `<img src="${API_ORIGIN}${m.media.url}" style="max-width:200px;border-radius:8px" />` : ''}
         <div>${m.content||''}</div>
       </div>`).join('') || '<div class="empty">No messages</div>'}
     </div>
@@ -1002,7 +1003,7 @@ function renderSettings() {
       <div class="kv">
         <dt>Commission Rate</dt><dd>10% (configurable in backend)</dd>
         <dt>API Base</dt><dd>${API}</dd>
-        <dt>Admin Account</dt><dd>admin@bookingapp.com</dd>
+        <dt>Admin Account</dt><dd>Configured via backend env</dd>
         <dt>Database</dt><dd>PostgreSQL (booking_app)</dd>
         <dt>OTP Mode</dt><dd>Mock (dev returns code)</dd>
         <dt>Storage</dt><dd>Local uploads/ (cloud later)</dd>
