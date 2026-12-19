@@ -1,25 +1,88 @@
 # Apna Mistri
 
-Multi-vendor appointment and service booking platform. This repo currently contains the **backend API** (Node.js + Express + PostgreSQL) and a **lightweight admin web panel**.
+Multi-vendor appointment and service booking platform. This repo contains the **backend API** (Node.js + Express + PostgreSQL), a **static admin web panel**, and a **React Native (Expo) customer/owner app**.
 
 ## Structure
 - `backend/` – REST API + Socket.IO + Prisma schema
-- `admin-web/` – Static admin panel (open `index.html` in browser)
-- Mobile apps (Customer/Owner) are next: React Native recommended.
+- `admin-web/` – Static admin panel
+- `customer-app/` – Expo React Native customer and provider app
+
+## Prerequisites
+- Node.js (v20 or newer)
+- PostgreSQL
+- npm
+- Expo CLI (for the mobile app): `npm install -g expo-cli` (or use `npx expo`)
 
 ## Backend setup
-1. Install PostgreSQL (or use existing). Create DB/user:
-   ```
+1. Install PostgreSQL and create the database and user:
+   ```sql
    CREATE USER booking WITH PASSWORD 'booking123' CREATEDB;
    CREATE DATABASE booking_app OWNER booking;
    ```
-2. `cd backend && npm install`
-3. Copy `.env` (already present) and adjust `DATABASE_URL`.
-4. `npx prisma migrate dev` then `node prisma/seed.js`
-5. `npm run dev` → http://localhost:4000
+2. Install dependencies:
+   ```bash
+   cd backend
+   npm install
+   ```
+3. Configure environment variables. Copy the example file and edit it:
+   ```bash
+   cp .env.example .env
+   ```
+   Variables (see `backend/.env.example`):
+   - `DATABASE_URL` – PostgreSQL connection string, e.g. `postgresql://booking:booking123@localhost:5432/booking_app?schema=public`
+   - `PORT` – API port (default `4000`)
+   - `JWT_SECRET` – secret used to sign JWTs (use a long random string in production)
+   - `NODE_ENV` – `development` enables mock OTP codes in responses; use `production` otherwise
+4. Run database migrations and seed data:
+   ```bash
+   npx prisma migrate dev
+   node prisma/seed.js
+   ```
+5. Start the API:
+   ```bash
+   npm run dev
+   ```
+   The API runs at http://localhost:4000. Health check: http://localhost:4000/api/health
 
-## Admin panel
-Open `admin-web/index.html`. Default admin: admin@bookingapp.com / admin123 (API must run on localhost:4000).
+## Run smoke tests
+```bash
+cd backend
+npm test
+```
+
+## Admin panel setup
+The admin panel is a static site. Serve the `admin-web/` folder with any static server.
+
+1. Start a static server, for example:
+   ```bash
+   cd admin-web
+   python -m http.server 5173
+   ```
+   Then open http://localhost:5173.
+
+2. The admin panel talks to the backend API. Configure the API base URL in `admin-web/config.js`:
+   ```js
+   window.API_BASE_URL = 'http://localhost:4000/api';
+   ```
+   A default `config.js` is included. You can also override via the `?api=` query parameter or `localStorage.adminApiBase`. See `admin-web/config.example.js`.
+
+3. Sign in with the admin account configured in the backend (default: `admin@bookingapp.com` / `admin123`).
+
+## Customer app setup
+1. Install dependencies:
+   ```bash
+   cd customer-app
+   npm install
+   ```
+2. Start the Expo dev server:
+   ```bash
+   npx expo start
+   ```
+   Or export for web:
+   ```bash
+   npx expo export --platform web
+   ```
+3. Point the app at the backend API by updating `customer-app/src/api.js` (or the relevant base URL constant) to your backend URL.
 
 ## Key features implemented
 - OTP auth (dev returns code), JWT
@@ -30,10 +93,10 @@ Open `admin-web/index.html`. Default admin: admin@bookingapp.com / admin123 (API
 - Reviews/ratings
 - Notifications
 - Admin dashboard, shop/user management, coupons, reports, chat moderation
+- Provider KYC with admin verification
 
 ## Not yet implemented
 - Real SMS/OTP gateway, push notifications (FCM)
 - Real payment gateway (Razorpay)
-- Mobile apps (React Native)
 - File storage on cloud (S3/Cloudinary) – currently local `uploads/`
-- i18n strings (Hindi/English) – schema supports names; UI strings TBD
+- i18n strings (Hindi/English) – schema supports names; UI strings partially done
