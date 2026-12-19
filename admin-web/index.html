@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Apna Mistri - Admin Panel</title>
+<link rel="icon" href="favicon.png" />
+<style>
+  :root {
+    --bg: #f3f6fb;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --primary: #F58220;
+    --primary-2: #DE6A0E;
+    --green: #2E9B4F;
+    --green-2: #1F7A3B;
+    --success: #16a34a;
+    --danger: #dc2626;
+    --warning: #d97706;
+    --info: #0891b2;
+    --shadow: 0 4px 14px rgba(15,23,42,.06);
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+  .hidden { display: none !important; }
+  .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg,#F7941D,#F58220,#7FAF2E,#2E9B4F); }
+  .login-card { width: 400px; max-width: 92vw; background: var(--surface); border-radius: 16px; padding: 36px; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+  .login-card h1 { margin: 0 0 6px; font-size: 26px; }
+  .login-card p { margin: 0 0 24px; color: var(--muted); }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--muted); }
+  .field input, .field select, .field textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
+  .field input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; transition: .15s; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-2); }
+  .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover { background: #eef2f7; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-warning { background: var(--warning); color: #fff; }
+  .btn-sm { padding: 5px 9px; font-size: 12px; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  .app-shell { display: flex; min-height: 100vh; }
+  .sidebar { width: 250px; background: linear-gradient(180deg,#0f172a,#1e293b); color: #fff; padding: 20px 14px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .sidebar .brand { font-size: 20px; font-weight: 700; padding: 8px 10px 18px; border-bottom: 1px solid rgba(255,255,255,.1); margin-bottom: 12px; }
+  .sidebar .brand small { display: block; font-size: 11px; opacity: .6; font-weight: 400; }
+  .nav-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; margin: 2px 0; background: transparent; color: #cbd5e1; border: none; border-radius: 8px; cursor: pointer; text-align: left; font-size: 14px; }
+  .nav-item:hover { background: rgba(255,255,255,.08); color: #fff; }
+  .nav-item.active { background: var(--primary); color: #fff; }
+  .sidebar-footer { margin-top: 20px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.1); }
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 5; }
+  .topbar h2 { margin: 0; font-size: 20px; }
+  .topbar .actions { display: flex; gap: 8px; align-items: center; }
+  .content { padding: 24px; }
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap: 14px; margin-bottom: 20px; }
+  .stat-card { background: var(--surface); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+  .stat-card .label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+  .stat-card .value { font-size: 26px; font-weight: 700; margin-top: 6px; }
+  .stat-card .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .card { background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); border: 1px solid var(--border); margin-bottom: 16px; }
+  .card h3 { margin: 0 0 12px; font-size: 16px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .toolbar input, .toolbar select { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { background: var(--surface-2); font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .3px; }
+  tbody tr:hover { background: #f8fafc; }
+  .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .badge-success { background: #dcfce7; color: #166534; }
+  .badge-danger { background: #fee2e2; color: #991b1b; }
+  .badge-warning { background: #fef3c7; color: #92400e; }
+  .badge-info { background: #cffafe; color: #155e75; }
+  .badge-neutral { background: #e2e8f0; color: #334155; }
+  .empty { text-align: center; padding: 40px 20px; color: var(--muted); }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.5); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+  .modal { background: var(--surface); border-radius: 14px; width: 720px; max-width: 100%; max-height: 90vh; overflow: auto; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+  .modal header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .modal header h3 { margin: 0; font-size: 17px; }
+  .modal .modal-body { padding: 20px; }
+  .modal footer { padding: 14px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+  .close-btn { background: none; border: none; font-size: 22px; cursor: pointer; color: var(--muted); }
+  .toast-container { position: fixed; top: 16px; right: 16px; z-index: 100; display: flex; flex-direction: column; gap: 8px; }
+  .toast { padding: 12px 16px; border-radius: 8px; color: #fff; font-size: 14px; box-shadow: var(--shadow); min-width: 240px; }
+  .toast.success { background: var(--success); }
+  .toast.error { background: var(--danger); }
+  .toast.info { background: var(--primary); }
+  .chart { display: flex; align-items: flex-end; gap: 8px; height: 180px; padding: 10px 0; }
+  .chart .bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .chart .bar { width: 100%; background: linear-gradient(180deg,var(--primary),var(--primary-2)); border-radius: 6px 6px 0 0; min-height: 2px; transition: .3s; }
+  .chart .bar-label { font-size: 10px; color: var(--muted); }
+  .chart .bar-value { font-size: 10px; font-weight: 600; }
+  .pagination { display: flex; gap: 6px; margin-top: 12px; justify-content: center; }
+  .pagination button { padding: 6px 10px; border: 1px solid var(--border); background: var(--surface); border-radius: 6px; cursor: pointer; }
+  .pagination button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } .sidebar { width: 200px; } }
+  @media (max-width: 640px) { .app-shell { flex-direction: column; } .sidebar { width: 100%; height: auto; position: relative; } .content { padding: 14px; } }
+  .loading { text-align: center; padding: 40px; color: var(--muted); }
+  .kv { display: grid; grid-template-columns: 140px 1fr; gap: 6px 12px; font-size: 14px; }
+  .kv dt { color: var(--muted); font-weight: 600; }
+  .quick-replies { display: flex; flex-wrap: wrap; gap: 6px; }
+  .msg-list { max-height: 420px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+  .msg { padding: 8px 12px; border-radius: 10px; max-width: 75%; font-size: 13px; }
+  .msg.me { align-self: flex-end; background: #dbeafe; }
+  .msg.them { align-self: flex-start; background: var(--surface-2); }
+  .msg .meta { font-size: 10px; color: var(--muted); margin-bottom: 2px; }
+
+  /* Modern animations */
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+  .fade-in { animation: fadeIn .35s ease both; }
+  .slide-up { animation: slideUp .45s ease both; }
+  .content > * { animation: fadeIn .3s ease both; }
+  .stat-card { transition: transform .2s ease, box-shadow .2s ease; }
+  .stat-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(15,23,42,.12); }
+  .card { transition: box-shadow .2s ease; }
+  .nav-item { transition: background .15s ease, transform .15s ease; }
+  .nav-item:hover { transform: translateX(3px); }
+  .nav-item.active { box-shadow: 0 4px 12px rgba(245,130,32,.35); }
+  .btn { transition: transform .12s ease, opacity .12s ease; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .table-wrap tbody tr { transition: background .12s ease; }
+  .modal { animation: slideUp .25s ease both; }
+  .modal-overlay { animation: fadeIn .2s ease both; }
+  .toast { animation: slideUp .25s ease both; }
+  .bar { transition: height .6s cubic-bezier(.2,.8,.2,1); }
+  /* Modern gradients */
+  .stat-card.gradient { background: linear-gradient(135deg, var(--primary), var(--primary-2)); color: #fff; }
+  .stat-card.gradient .label, .stat-card.gradient .sub { color: rgba(255,255,255,.85); }
+  .stat-card.gradient .value { color: #fff; }
+  .stat-card.green { background: linear-gradient(135deg, var(--green), var(--green-2)); color: #fff; }
+  .stat-card.green .label, .stat-card.green .sub { color: rgba(255,255,255,.85); }
+  .stat-card.green .value { color: #fff; }
+  /* Donut chart */
+  .donut { width: 140px; height: 140px; border-radius: 50%; background: conic-gradient(var(--primary) 0deg, #e2e8f0 0deg); display: flex; align-items: center; justify-content: center; margin: 0 auto; }
+  .donut-inner { width: 90px; height: 90px; border-radius: 50%; background: var(--surface); display: flex; align-items: center; justify-content: center; flex-direction: column; }
+  .donut-value { font-size: 22px; font-weight: 800; color: var(--text); }
+  .donut-label { font-size: 11px; color: var(--muted); }
+  /* Report cards */
+  .report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); gap: 16px; }
+  .report-card { background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+  .report-card h4 { margin: 0 0 12px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+  .top-shop-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .top-shop-row:last-child { border-bottom: none; }
+  .top-shop-rank { width: 26px; height: 26px; border-radius: 13px; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+  .top-shop-info { flex: 1; }
+  .top-shop-name { font-size: 13px; font-weight: 700; }
+  .top-shop-sub { font-size: 11px; color: var(--muted); }
+  .top-shop-val { font-size: 13px; font-weight: 800; color: var(--primary); }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; font-size: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 5px; }
+
+  /* Dark mode */
+  body.dark {
+    --bg: #0f172a; --surface: #1e293b; --surface-2: #334155;
+    --border: #334155; --text: #e2e8f0; --muted: #94a3b8;
+    --primary: #fb923c; --primary-2: #f58220;
+    --green: #4ade80; --green-2: #22c55e;
+    --danger: #f87171; --warn: #fbbf24; --info: #60a5fa;
+    --shadow: 0 4px 14px rgba(0,0,0,.4);
+  }
+  body.dark .sidebar { background: #0b1220; }
+  body.dark .topbar { background: #1e293b; }
+  body.dark .card { background: var(--surface); }
+  body.dark .table-wrap th { background: #0f172a; }
+  body.dark .nav-item:hover { background: #1e293b; }
+  .theme-toggle { background: var(--surface-2); border: 1px solid var(--border); border-radius: 20px; padding: 6px 12px; cursor: pointer; font-size: 13px; color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
+  .theme-toggle:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .nav-item { display: flex; align-items: center; gap: 10px; }
+  .nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }
+  .topbar .actions { display: flex; align-items: center; gap: 10px; }
+  .print-btn svg { width: 16px; height: 16px; }
+</style>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+<div id="toast-container"></div>
+<div id="modal-root"></div>
+<div id="app"></div>
+<script>
+const API = 'http://localhost:4000/api';
+let token = localStorage.getItem('adminToken');
+const state = { view: 'dashboard', data: {}, filters: {}, page: {} };
+
+function setToken(t){ token=t; if(t) localStorage.setItem('adminToken',t); else localStorage.removeItem('adminToken'); render(); }
+function logout(){ token=null; setToken(null); }
+
+async function api(path, opts={}) {
+  const headers = { 'Content-Type': 'application/json', ...(opts.headers||{}) };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const res = await fetch(API + path, { ...opts, headers });
+  if (!res.ok) { const t = await res.text(); throw new Error(t || res.statusText); }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+function toast(msg, type='info') {
+  const c = document.getElementById('toast-container');
+  const d = document.createElement('div');
+  d.className = 'toast ' + type;
+  d.textContent = msg;
+  c.appendChild(d);
+  setTimeout(() => d.remove(), 3500);
+}
+
+function money(n){ return '₹' + Number(n||0).toLocaleString('en-IN', {minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtDate(v){ if(!v) return '-'; return new Date(v).toLocaleDateString('en-IN'); }
+function fmtDateTime(v){ if(!v) return '-'; return new Date(v).toLocaleString('en-IN'); }
+function shortId(v){ return v ? String(v).slice(0,8) : '-'; }
+
+function badgeStatus(status) {
+  const map = {
+    PENDING:'badge-warning', ACCEPTED:'badge-info', CONFIRMED:'badge-success',
+    COMPLETED:'badge-success', REJECTED:'badge-danger', CANCELLED:'badge-danger',
+    NO_SHOW:'badge-danger', PAID:'badge-success', FAILED:'badge-danger',
+    REFUNDED:'badge-warning', INITIATED:'badge-info', RINGING:'badge-warning',
+    ANSWERED:'badge-success', ENDED:'badge-neutral', MISSED:'badge-danger',
+    APPROVED:'badge-success',
+  };
+  return `<span class="badge ${map[status]||'badge-neutral'}">${status||'-'}</span>`;
+}
+
+function openModal(title, body, footer='') {
+  const root = document.getElementById('modal-root');
+  root.innerHTML = `<div class="modal-overlay" onclick="if(event.target.classList.contains('modal-overlay')) closeModal()"><div class="modal"><header><h3>${title}</h3><button class="close-btn" onclick="closeModal()">×</button></header><div class="modal-body">${body}</div><footer>${footer}</footer></div></div>`;
+}
+function closeModal(){ document.getElementById('modal-root').innerHTML=''; }
+
+function table(headers, rows, empty='No data found') {
+  if (!rows || !rows.length) return `<div class="empty">${empty}</div>`;
+  return `<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+}
+
+function pagination(viewName, total, pageSize=12) {
+  const pages = Math.ceil(total/pageSize);
+  if (pages <= 1) return '';
+  const cur = state.page[viewName] || 1;
+  let html = '<div class="pagination">';
+  for (let i=1;i<=pages;i++) html += `<button class="${i===cur?'active':''}" onclick="setPage('${viewName}',${i})">${i}</button>`;
+  html += '</div>';
+  return html;
+}
+function setPage(v,p){ state.page[v]=p; renderCurrent(); }
+const RENDERERS = {
+  dashboard: renderDashboard, shops: renderShops, users: renderUsers, bookings: renderBookings,
+  payments: renderPayments, commissions: renderCommissions, coupons: renderCoupons,
+  categories: renderCategories, chats: renderChats, reviews: renderReviews, kyc: renderKyc,
+  reports: renderReports, settings: renderSettings,
+};
+function renderCurrent(){ (RENDERERS[state.view] || renderDashboard)(); }
+
+function paged(list, viewName, pageSize=12) {
+  const p = state.page[viewName] || 1;
+  const start = (p-1)*pageSize;
+  return list.slice(start, start+pageSize);
+}
+
+function setLoading(el){ if(el) el.innerHTML = '<div class="loading">Loading...</div>'; }
+
+async function loadViewData() {
+  const c = document.getElementById('content');
+  setLoading(c);
+  const LOADERS = {
+    dashboard: loadDashboard, shops: loadShops, users: loadUsers, bookings: loadBookings,
+    payments: loadPayments, commissions: loadCommissions, coupons: loadCoupons,
+    categories: loadCategories, chats: loadChats, reviews: loadReviews, kyc: loadKyc,
+    reports: loadReports, settings: async () => renderSettings(),
+  };
+  try { await (LOADERS[state.view] || loadDashboard)(); }
+  catch (e) { c.innerHTML = `<div class="empty" style="color:var(--danger)">${e.message}</div>`; }
+  if (window.lucide) lucide.createIcons();
+}
+
+function applyTheme() {
+  const dark = localStorage.getItem('adminTheme') === 'dark';
+  document.body.classList.toggle('dark', dark);
+  const btn = document.getElementById('theme-btn');
+  if (btn) {
+    btn.innerHTML = dark ? '<i data-lucide="sun"></i><span>Light</span>' : '<i data-lucide="moon"></i><span>Dark</span>';
+    if (window.lucide) lucide.createIcons();
+  }
+}
+function toggleTheme() {
+  const dark = document.body.classList.toggle('dark');
+  localStorage.setItem('adminTheme', dark ? 'dark' : 'light');
+  applyTheme();
+}
+function renderLayout() {
+  const app = document.getElementById('app');
+  if (!token) {
+    app.innerHTML = `<div class="login-wrap"><div class="login-card">
+      <h1>Apna Mistri Admin</h1>
+      <p>Sign in to manage your service platform</p>
+      <div class="field"><label>Email</label><input id="email" value="admin@bookingapp.com" /></div>
+      <div class="field"><label>Password</label><input id="password" type="password" value="admin123" /></div>
+      <button class="btn btn-primary" style="width:100%" onclick="doLogin()">Sign In</button>
+      <p id="err" style="color:var(--danger);margin-top:10px"></p>
+    </div></div>`;
+    return;
+  }
+  const nav = [
+    ['dashboard','layout-dashboard','Dashboard'],
+    ['shops','store','Shops'],
+    ['users','users','Users'],
+    ['kyc','id-card','KYC Requests'],
+    ['bookings','calendar','Bookings'],
+    ['payments','credit-card','Payments'],
+    ['commissions','wallet','Commissions'],
+    ['coupons','ticket','Offers / Coupons'],
+    ['categories','folder','Categories'],
+    ['chats','message-circle','Chats'],
+    ['reviews','star','Reviews'],
+    ['reports','bar-chart-3','Reports'],
+    ['settings','settings','Settings'],
+  ];
+  app.innerHTML = `
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">Apna Mistri<small>Admin Control Center</small></div>
+        ${nav.map(([k,icon,l])=>`<button class="nav-item ${state.view===k?'active':''}" data-view="${k}" onclick="event.stopPropagation(); setView('${k}'); return false;"><i data-lucide="${icon}"></i><span>${l}</span></button>`).join('')}
+        <div class="sidebar-footer"><button class="nav-item" onclick="logout()"><i data-lucide="log-out"></i><span>Logout</span></button></div>
+      </aside>
+      <div class="main">
+        <div class="topbar">
+          <h2 id="page-title">${nav.find(n=>n[0]===state.view)[2]}</h2>
+          <div class="actions">
+            <button class="theme-toggle" onclick="toggleTheme()" id="theme-btn"><i data-lucide="moon"></i><span>Dark</span></button>
+            <span style="color:var(--muted);font-size:13px">Admin</span>
+          </div>
+        </div>
+        <div class="content" id="content"><div class="loading">Loading...</div></div>
+      </div>
+    </div>`;
+  loadViewData();
+  if (window.lucide) lucide.createIcons();
+  applyTheme();
+}
+
+function setView(v){
+  state.view=v; state.page[v]=1; state.filters[v]={};
+  document.querySelectorAll('.nav-item[data-view]').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-view') === v);
+  });
+  const nav = [['dashboard','Dashboard'],['shops','Shops'],['users','Users'],['kyc','KYC Requests'],['bookings','Bookings'],['payments','Payments'],['commissions','Commissions'],['coupons','Offers / Coupons'],['categories','Categories'],['chats','Chats'],['reviews','Reviews'],['reports','Reports'],['settings','Settings']];
+  const item = nav.find(n=>n[0]===v);
+  const titleEl = document.getElementById('page-title');
+  if (titleEl && item) titleEl.textContent = item[1];
+  loadViewData();
+  if (window.lucide) lucide.createIcons();
+  applyTheme();
+}
+function render(){ renderLayout(); }
+
+async function doLogin() {
+  try {
+    const email = document.getElementById('email').value;
+    const password = document.getElementById('password').value;
+    const data = await api('/auth/admin/login', { method:'POST', body: JSON.stringify({email,password}) });
+    setToken(data.token);
+  } catch(e){ document.getElementById('err').textContent = e.message; }
+}
+
+// ---------- Dashboard ----------
+async function loadDashboard() {
+  const [d, shops, bookings, payments, commissions, reports] = await Promise.all([
+    api('/admin/dashboard'),
+    api('/admin/shops'),
+    api('/admin/bookings'),
+    api('/admin/payments'),
+    api('/admin/commissions'),
+    api('/admin/reports/revenue?period=monthly'),
+  ]);
+  state.data.dashboard = { d, shops, bookings, payments, commissions, reports };
+  renderDashboard();
+}
+function renderDashboard() {
+  const { d, shops, bookings, reports } = state.data.dashboard;
+  const c = document.getElementById('content');
+  const pendingShops = shops.filter(s=>!s.isApproved && !s.isBlocked);
+  const revenueEntries = Object.entries(reports).sort((a,b)=>a[0].localeCompare(b[0]));
+  const maxRev = Math.max(1, ...revenueEntries.map(e=>e[1]));
+  c.innerHTML = `
+    <div class="stats-grid">
+      <div class="stat-card gradient"><div class="label">Total Shops</div><div class="value">${d.totalShops}</div><div class="sub">${d.pendingShops} pending approval</div></div>
+      <div class="stat-card"><div class="label">Customers</div><div class="value">${d.totalCustomers}</div></div>
+      <div class="stat-card"><div class="label">Shop Owners</div><div class="value">${d.totalOwners}</div></div>
+      <div class="stat-card green"><div class="label">Total Bookings</div><div class="value">${d.totalBookings}</div><div class="sub">${d.pendingBookings} pending</div></div>
+      <div class="stat-card"><div class="label">Today's Bookings</div><div class="value">${d.todayBookings}</div></div>
+      <div class="stat-card"><div class="label">Revenue</div><div class="value">${money(d.totalRevenue)}</div></div>
+      <div class="stat-card"><div class="label">Commission</div><div class="value">${money(d.totalCommission)}</div></div>
+      <div class="stat-card"><div class="label">Avg Shop Rating</div><div class="value">${Number(d.avgRating||0).toFixed(2)}</div></div>
+      <div class="stat-card"><div class="label">Blocked Users</div><div class="value">${d.blockedUsers}</div></div>
+    </div>
+    <div class="two-col">
+      <div class="card">
+        <h3>Monthly Revenue</h3>
+        <div class="chart">
+          ${revenueEntries.map(([k,v])=>`<div class="bar-wrap"><div class="bar-value">${Math.round(v)}</div><div class="bar" style="height:${(v/maxRev)*150}px"></div><div class="bar-label">${k.slice(5)}</div></div>`).join('') || '<div class="empty">No revenue yet</div>'}
+        </div>
+      </div>
+      <div class="card">
+        <h3>Pending Shop Approvals (${pendingShops.length})</h3>
+        ${pendingShops.length ? table(['Name','Owner','Category','Actions'], pendingShops.map(s=>`<tr>
+          <td>${s.name}</td><td>${s.owner?.name||'-'}</td><td>${s.category?.name||'-'}</td>
+          <td><button class="btn btn-success btn-sm" onclick="approveShop('${s.id}')">Approve</button>
+          <button class="btn btn-danger btn-sm" onclick="rejectShop('${s.id}')">Reject</button></td></tr>`)) : '<div class="empty">No pending approvals</div>'}
+      </div>
+    </div>
+    <div class="card">
+      <h3>Recent Bookings</h3>
+      ${table(['ID','Customer','Shop','Status','Amount','Date'], (bookings||[]).slice(0,8).map(b=>`<tr>
+        <td>${shortId(b.id)}</td><td>${b.customer?.name||'-'}</td><td>${b.shop?.name||'-'}</td>
+        <td>${badgeStatus(b.status)}</td><td>${money(b.totalAmount)}</td><td>${fmtDate(b.createdAt)}</td></tr>`))}
+    </div>`;
+}
+
+// ---------- Shops ----------
+async function loadShops(){ state.data.shops = await api('/admin/shops'); renderShops(); }
+function renderShops() {
+  const c = document.getElementById('content');
+  const f = state.filters.shops || {};
+  let shops = state.data.shops || [];
+  if (f.status === 'pending') shops = shops.filter(s=>!s.isApproved && !s.isBlocked);
+  if (f.status === 'approved') shops = shops.filter(s=>s.isApproved && !s.isBlocked);
+  if (f.status === 'blocked') shops = shops.filter(s=>s.isBlocked);
+  if (f.q) shops = shops.filter(s=> (s.name||'').toLowerCase().includes(f.q.toLowerCase()) || (s.owner?.name||'').toLowerCase().includes(f.q.toLowerCase()));
+  const pageItems = paged(shops, 'shops');
+  c.innerHTML = `
+    <div class="card">
+      <div class="toolbar">
+        <input placeholder="Search name / owner" value="${f.q||''}" oninput="setFilter('shops','q',this.value);renderShops()" />
+        <select onchange="setFilter('shops','status',this.value);renderShops()">
+          <option value="">All Status</option>
+          <option value="pending" ${f.status==='pending'?'selected':''}>Pending</option>
+          <option value="approved" ${f.status==='approved'?'selected':''}>Approved</option>
+          <option value="blocked" ${f.status==='blocked'?'selected':''}>Blocked</option>
+        </select>
+        <span style="margin-left:auto;color:var(--muted);font-size:13px">${shops.length} shops</span>
+      </div>
+      ${table(['Name','Category','Owner','Phone','Rating','Status','Actions'], pageItems.map(s=>`<tr>
+        <td>${s.name}</td>
+        <td>${s.category?.name||'-'}</td>
+        <td>${s.owner?.name||'-'}</td>
+        <td>${s.phone||'-'}</td>
+        <td>${Number(s.rating||0).toFixed(1)} (${s.reviewCount||0})</td>
+        <td>${s.isBlocked?badgeStatus('REJECTED'):s.isApproved?badgeStatus('CONFIRMED'):badgeStatus('PENDING')}</td>
+        <td>
+          ${!s.isApproved && !s.isBlocked ? `<button class="btn btn-success btn-sm" onclick="approveShop('${s.id}')">Approve</button>` : ''}
+          ${!s.isApproved && !s.isBlocked ? `<button class="btn btn-danger btn-sm" onclick="rejectShop('${s.id}')">Reject</button>` : ''}
+          <button class="btn btn-ghost btn-sm" onclick="viewShop('${s.id}')">View</button>
+          <button class="btn ${s.isBlocked?'btn-success':'btn-danger'} btn-sm" onclick="blockShop('${s.id}',${!s.isBlocked})">${s.isBlocked?'Unblock':'Block'}</button>
+        </td></tr>`))}
+      ${pagination('shops', shops.length)}
+    </div>`;
+}
+function setFilter(view,k,v){ if(!state.filters[view]) state.filters[view]={}; state.filters[view][k]=v; state.page[view]=1; }
+
+async function approveShop(id){ try{ await api('/admin/shops/'+id+'/approve',{method:'POST'}); toast('Shop approved','success'); await loadShops(); if(state.view==='dashboard') await loadDashboard(); }catch(e){toast(e.message,'error');} }
+async function rejectShop(id){ if(!confirm('Reject and block this shop?')) return; try{ await api('/admin/shops/'+id+'/reject',{method:'POST'}); toast('Shop rejected','success'); await loadShops(); }catch(e){toast(e.message,'error');} }
+async function blockShop(id,val){ try{ await api('/admin/shops/'+id+'/block',{method:'POST',body:JSON.stringify({blocked:val})}); toast(val?'Shop blocked':'Shop unblocked','success'); await loadShops(); }catch(e){toast(e.message,'error');} }
+async function viewShop(id) {
+  const shop = (state.data.shops||[]).find(s=>s.id===id);
+  let services=[]; try { services = await api('/services/shop/'+id); } catch(e){}
+  let reviews=[]; try { reviews = await api('/reviews/shop/'+id); } catch(e){}
+  openModal('Shop Details', `
+    <div class="kv">
+      <dt>Name</dt><dd>${shop.name}</dd>
+      <dt>Category</dt><dd>${shop.category?.name||'-'}</dd>
+      <dt>Owner</dt><dd>${shop.owner?.name||'-'}</dd>
+      <dt>Phone</dt><dd>${shop.phone||'-'}</dd>
+      <dt>Address</dt><dd>${shop.address||'-'}</dd>
+      <dt>Rating</dt><dd>${Number(shop.rating||0).toFixed(2)} (${shop.reviewCount||0} reviews)</dd>
+      <dt>Status</dt><dd>${shop.isBlocked?'Blocked':shop.isApproved?'Approved':'Pending'}</dd>
+      <dt>Temporarily Closed</dt><dd>${shop.temporarilyClosed?'Yes':'No'}</dd>
+    </div>
+    <h4 style="margin:16px 0 8px">Services (${services.length})</h4>
+    ${services.length ? table(['Name','Price','Duration'], services.map(s=>`<tr><td>${s.name}</td><td>${money(s.price)}</td><td>${s.durationMin} min</td></tr>`)) : '<div class="empty">No services</div>'}
+    <h4 style="margin:16px 0 8px">Reviews (${reviews.length})</h4>
+    ${reviews.length ? table(['Customer','Rating','Comment','Date'], reviews.map(r=>`<tr><td>${r.customer?.name||'-'}</td><td>${r.rating}/5</td><td>${r.comment||'-'}</td><td>${fmtDate(r.createdAt)}</td></tr>`)) : '<div class="empty">No reviews</div>'}
+  `, `<button class="btn btn-ghost" onclick="closeModal()">Close</button>`);
+}
+
+// ---------- Users ----------
+async function loadUsers(){ state.data.users = await api('/admin/users'); renderUsers(); }
+function renderUsers() {
+  const c = document.getElementById('content');
+  const f = state.filters.users || {};
+  let users = state.data.users || [];
+  if (f.role) users = users.filter(u=>u.role===f.role);
+  if (f.blocked === 'yes') users = users.filter(u=>u.isBlocked);
+  if (f.blocked === 'no') users = users.filter(u=>!u.isBlocked);
+  if (f.q) users = users.filter(u=> (u.name||'').toLowerCase().includes(f.q.toLowerCase()) || (u.phone||'').includes(f.q));
+  const pageItems = paged(users,'users');
+  c.innerHTML = `
+    <div class="card">
+      <div class="toolbar">
+        <input placeholder="Search name / phone" value="${f.q||''}" oninput="setFilter('users','q',this.value);renderUsers()" />
+        <select onchange="setFilter('users','role',this.value);renderUsers()">
+          <option value="">All Roles</option>
+          <option value="CUSTOMER" ${f.role==='CUSTOMER'?'selected':''}>Customers</option>
+          <option value="OWNER" ${f.role==='OWNER'?'selected':''}>Owners</option>
+          <option value="ADMIN" ${f.role==='ADMIN'?'selected':''}>Admins</option>
+        </select>
+        <select onchange="setFilter('users','blocked',this.value);renderUsers()">
+          <option value="">All</option>
+          <option value="no" ${f.blocked==='no'?'selected':''}>Active</option>
+          <option value="yes" ${f.blocked==='yes'?'selected':''}>Blocked</option>
+        </select>
+        <span style="margin-left:auto;color:var(--muted);font-size:13px">${users.length} users</span>
+      </div>
+      ${table(['Name','Phone','Email','Role','Status','Joined','Actions'], pageItems.map(u=>`<tr>
+        <td>${u.name||'-'}</td>
+        <td>${u.phone}</td>
+        <td>${u.email||'-'}</td>
+        <td>${u.role}</td>
+        <td>${u.isBlocked?badgeStatus('REJECTED'):badgeStatus('CONFIRMED')}</td>
+        <td>${fmtDate(u.createdAt)}</td>
+        <td><button class="btn ${u.isBlocked?'btn-success':'btn-danger'} btn-sm" onclick="blockUser('${u.id}',${!u.isBlocked})">${u.isBlocked?'Unblock':'Block'}</button>
+        <button class="btn btn-ghost btn-sm" onclick="viewUserBookings('${u.id}','${(u.name||'').replace(/'/g,'')}')">Bookings</button></td></tr>`))}
+      ${pagination('users', users.length)}
+    </div>`;
+}
+async function blockUser(id,val){ try{ await api('/admin/users/'+id+'/block',{method:'POST',body:JSON.stringify({blocked:val})}); toast(val?'User blocked':'User unblocked','success'); await loadUsers(); }catch(e){toast(e.message,'error');} }
+async function viewUserBookings(id,name) {
+  const bookings = await api('/admin/bookings');
+  const mine = bookings.filter(b=>b.customer?.id===id);
+  openModal('Bookings for '+name, mine.length ? table(['ID','Shop','Status','Amount','Date'], mine.map(b=>`<tr><td>${shortId(b.id)}</td><td>${b.shop?.name||'-'}</td><td>${badgeStatus(b.status)}</td><td>${money(b.totalAmount)}</td><td>${fmtDate(b.createdAt)}</td></tr>`)) : '<div class="empty">No bookings</div>',
+  `<button class="btn btn-ghost" onclick="closeModal()">Close</button>`);
+}
+
+// ---------- Bookings ----------
+async function loadBookings(){ state.data.bookings = await api('/admin/bookings'); renderBookings(); }
+function renderBookings() {
+  const c = document.getElementById('content');
+  const f = state.filters.bookings || {};
+  let list = state.data.bookings || [];
+  if (f.status) list = list.filter(b=>b.status===f.status);
+  if (f.q) list = list.filter(b=> (b.customer?.name||'').toLowerCase().includes(f.q.toLowerCase()) || (b.shop?.name||'').toLowerCase().includes(f.q.toLowerCase()) || (b.id||'').includes(f.q));
+  if (f.date) list = list.filter(b=> new Date(b.date).toISOString().slice(0,10)===f.date);
+  const pageItems = paged(list,'bookings');
+  c.innerHTML = `
+    <div class="card">
+      <div class="toolbar">
+        <input placeholder="Search customer / shop / id" value="${f.q||''}" oninput="setFilter('bookings','q',this.value);renderBookings()" />
+        <select onchange="setFilter('bookings','status',this.value);renderBookings()">
+          <option value="">All Status</option>
+          ${['PENDING','ACCEPTED','CONFIRMED','COMPLETED','REJECTED','CANCELLED','NO_SHOW'].map(s=>`<option value="${s}" ${f.status===s?'selected':''}>${s}</option>`).join('')}
+        </select>
+        <input type="date" value="${f.date||''}" onchange="setFilter('bookings','date',this.value);renderBookings()" />
+        <span style="margin-left:auto;color:var(--muted);font-size:13px">${list.length} bookings</span>
+      </div>
+      ${table(['ID','Customer','Shop','Date/Time','Status','Amount','Discount','Commission'], pageItems.map(b=>`<tr>
+        <td>${shortId(b.id)}</td>
+        <td>${b.customer?.name||'-'}<br><small style="color:var(--muted)">${b.customer?.phone||''}</small></td>
+        <td>${b.shop?.name||'-'}</td>
+        <td>${fmtDate(b.date)} ${b.startTime||''}</td>
+        <td>${badgeStatus(b.status)}</td>
+        <td>${money(b.totalAmount)}</td>
+        <td>${money(b.discount)}</td>
+        <td>${money(b.commission)}</td>
+      </tr>`))}
+      ${pagination('bookings', list.length)}
+    </div>`;
+}
+
+// ---------- Payments ----------
+async function loadPayments(){ state.data.payments = await api('/admin/payments'); renderPayments(); }
+function renderPayments() {
+  const c = document.getElementById('content');
+  const f = state.filters.payments || {};
+  let list = state.data.payments || [];
+  if (f.method) list = list.filter(p=>p.method===f.method);
+  if (f.status) list = list.filter(p=>p.status===f.status);
+  const total = list.reduce((s,p)=>s+(p.amount||0),0);
+  const byMethod = {};
+  (state.data.payments||[]).forEach(p=>{ byMethod[p.method]=(byMethod[p.method]||0)+(p.amount||0); });
+  const pageItems = paged(list,'payments');
+  c.innerHTML = `
+    <div class="stats-grid">
+      <div class="stat-card"><div class="label">Payments</div><div class="value">${list.length}</div></div>
+      <div class="stat-card"><div class="label">Total Amount</div><div class="value">${money(total)}</div></div>
+      ${Object.entries(byMethod).map(([m,v])=>`<div class="stat-card"><div class="label">${m}</div><div class="value">${money(v)}</div></div>`).join('')}
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <select onchange="setFilter('payments','method',this.value);renderPayments()">
+          <option value="">All Methods</option>
+          ${['UPI','CASH','ONLINE'].map(m=>`<option value="${m}" ${f.method===m?'selected':''}>${m}</option>`).join('')}
+        </select>
+        <select onchange="setFilter('payments','status',this.value);renderPayments()">
+          <option value="">All Status</option>
+          ${['PENDING','PAID','FAILED','REFUNDED'].map(s=>`<option value="${s}" ${f.status===s?'selected':''}>${s}</option>`).join('')}
+        </select>
+      </div>
+      ${table(['ID','Booking','Shop','Customer','Method','Status','Amount','Transaction','Date'], pageItems.map(p=>`<tr>
+        <td>${shortId(p.id)}</td>
+        <td>${shortId(p.bookingId)}</td>
+        <td>${p.booking?.shop?.name||'-'}</td>
+        <td>${p.booking?.customer?.name||'-'}</td>
+        <td>${p.method}</td>
+        <td>${badgeStatus(p.status)}</td>
+        <td>${money(p.amount)}</td>
+        <td>${p.transactionId||'-'}</td>
+        <td>${fmtDate(p.createdAt)}</td>
+      </tr>`))}
+      ${pagination('payments', list.length)}
+    </div>`;
+}
+
+// ---------- Commissions ----------
+async function loadCommissions(){ state.data.commissions = await api('/admin/commissions'); renderCommissions(); }
+function renderCommissions() {
+  const c = document.getElementById('content');
+  const d = state.data.commissions || { total:0, records:[] };
+  const list = d.records || [];
+  const pageItems = paged(list,'commissions');
+  c.innerHTML = `
+    <div class="stats-grid">
+      <div class="stat-card"><div class="label">Total Commission</div><div class="value">${money(d.total)}</div></div>
+      <div class="stat-card"><div class="label">Records</div><div class="value">${list.length}</div></div>
+    </div>
+    <div class="card">
+      ${table(['ID','Booking','Shop','Amount','Rate','Date'], pageItems.map(r=>`<tr>
+        <td>${shortId(r.id)}</td>
+        <td>${shortId(r.bookingId)}</td>
+        <td>${r.booking?.shop?.name||'-'}</td>
+        <td>${money(r.amount)}</td>
+        <td>${(r.rate*100).toFixed(0)}%</td>
+        <td>${fmtDate(r.createdAt)}</td>
+      </tr>`))}
+      ${pagination('commissions', list.length)}
+    </div>`;
+}
+
+// ---------- Coupons ----------
+async function loadCoupons(){ state.data.coupons = await api('/admin/coupons'); renderCoupons(); }
+function renderCoupons() {
+  const c = document.getElementById('content');
+  const list = state.data.coupons || [];
+  const pageItems = paged(list,'coupons');
+  c.innerHTML = `
+    <div class="card">
+      <div class="toolbar">
+        <button class="btn btn-primary" onclick="openCouponModal()">+ Create Coupon</button>
+        <span style="margin-left:auto;color:var(--muted);font-size:13px">${list.length} coupons</span>
+      </div>
+      ${table(['Code','Type','Value','Min Amount','Max Discount','Valid From','Valid To','Used','Active','Actions'], pageItems.map(cp=>`<tr>
+        <td>${cp.code}</td><td>${cp.type}</td><td>${cp.type==='PERCENT'?cp.value+'%':money(cp.value)}</td>
+        <td>${cp.minAmount?money(cp.minAmount):'-'}</td><td>${cp.maxDiscount?money(cp.maxDiscount):'-'}</td>
+        <td>${fmtDate(cp.validFrom)}</td><td>${fmtDate(cp.validTo)}</td><td>${cp.usedCount}${cp.usageLimit?'/'+cp.usageLimit:''}</td>
+        <td>${cp.isActive?badgeStatus('CONFIRMED'):badgeStatus('REJECTED')}</td>
+        <td>
+          <button class="btn btn-ghost btn-sm" onclick="openCouponModal('${cp.id}')">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteCoupon('${cp.id}')">Delete</button>
+        </td></tr>`))}
+      ${pagination('coupons', list.length)}
+    </div>`;
+}
+function openCouponModal(id) {
+  const cp = id ? (state.data.coupons||[]).find(x=>x.id===id) : null;
+  openModal(id?'Edit Coupon':'Create Coupon', `
+    <div class="two-col">
+      <div class="field"><label>Code</label><input id="ccode" value="${cp?.code||''}" ${cp?'readonly':''} /></div>
+      <div class="field"><label>Type</label><select id="ctype"><option value="PERCENT" ${cp?.type==='PERCENT'?'selected':''}>Percent</option><option value="FLAT" ${cp?.type==='FLAT'?'selected':''}>Flat</option></select></div>
+      <div class="field"><label>Value</label><input id="cvalue" type="number" value="${cp?.value||''}" /></div>
+      <div class="field"><label>Min Amount</label><input id="cmin" type="number" value="${cp?.minAmount||''}" /></div>
+      <div class="field"><label>Max Discount</label><input id="cmax" type="number" value="${cp?.maxDiscount||''}" /></div>
+      <div class="field"><label>Usage Limit</label><input id="climit" type="number" value="${cp?.usageLimit||''}" /></div>
+      <div class="field"><label>Valid From</label><input id="cfrom" type="date" value="${cp?.validFrom?cp.validFrom.slice(0,10):''}" /></div>
+      <div class="field"><label>Valid To</label><input id="cto" type="date" value="${cp?.validTo?cp.validTo.slice(0,10):''}" /></div>
+    </div>
+    <div class="field"><label>Active</label><select id="cactive"><option value="true" ${cp?.isActive!==false?'selected':''}>Yes</option><option value="false" ${cp?.isActive===false?'selected':''}>No</option></select></div>
+  `, `<button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveCoupon('${id||''}')">Save</button>`);
+}
+async function saveCoupon(id) {
+  const payload = {
+    code: document.getElementById('ccode').value.trim(),
+    type: document.getElementById('ctype').value,
+    value: parseFloat(document.getElementById('cvalue').value),
+    minAmount: document.getElementById('cmin').value ? parseFloat(document.getElementById('cmin').value) : null,
+    maxDiscount: document.getElementById('cmax').value ? parseFloat(document.getElementById('cmax').value) : null,
+    usageLimit: document.getElementById('climit').value ? parseInt(document.getElementById('climit').value) : null,
+    validFrom: document.getElementById('cfrom').value,
+    validTo: document.getElementById('cto').value,
+    isActive: document.getElementById('cactive').value === 'true',
+  };
+  try {
+    if (id) await api('/admin/coupons/'+id, { method:'PUT', body: JSON.stringify(payload) });
+    else await api('/admin/coupons', { method:'POST', body: JSON.stringify(payload) });
+    toast('Coupon saved','success');
+    closeModal();
+    await loadCoupons();
+  } catch(e){ toast(e.message,'error'); }
+}
+async function deleteCoupon(id){ if(!confirm('Delete this coupon?')) return; try{ await api('/admin/coupons/'+id,{method:'DELETE'}); toast('Coupon deleted','success'); await loadCoupons(); }catch(e){toast(e.message,'error');} }
+
+// ---------- Categories ----------
+async function loadCategories(){ state.data.categories = await api('/admin/categories'); renderCategories(); }
+function renderCategories() {
+  const c = document.getElementById('content');
+  const list = state.data.categories || [];
+  c.innerHTML = `
+    <div class="card">
+      <div class="toolbar">
+        <button class="btn btn-primary" onclick="openCategoryModal()">+ Add Category</button>
+        <span style="margin-left:auto;color:var(--muted);font-size:13px">${list.length} categories</span>
+      </div>
+      ${table(['Name','Hindi Name','Slug','Icon','Actions'], list.map(cat=>`<tr>
+        <td>${cat.name}</td><td>${cat.nameHi||'-'}</td><td>${cat.slug}</td><td>${cat.icon||'-'}</td>
+        <td><button class="btn btn-ghost btn-sm" onclick="openCategoryModal('${cat.id}')">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteCategory('${cat.id}')">Delete</button></td></tr>`))}
+    </div>`;
+}
+function openCategoryModal(id) {
+  const cat = id ? (state.data.categories||[]).find(x=>x.id===id) : null;
+  openModal(id?'Edit Category':'Add Category', `
+    <div class="field"><label>Name</label><input id="catname" value="${cat?.name||''}" /></div>
+    <div class="field"><label>Hindi Name</label><input id="catnamehi" value="${cat?.nameHi||''}" /></div>
+    <div class="field"><label>Slug</label><input id="catslug" value="${cat?.slug||''}" /></div>
+    <div class="field"><label>Icon</label><input id="caticon" value="${cat?.icon||''}" placeholder="emoji or url" /></div>
+  `, `<button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveCategory('${id||''}')">Save</button>`);
+}
+async function saveCategory(id) {
+  const payload = {
+    name: document.getElementById('catname').value.trim(),
+    nameHi: document.getElementById('catnamehi').value.trim() || null,
+    slug: document.getElementById('catslug').value.trim(),
+    icon: document.getElementById('caticon').value.trim() || null,
+  };
+  try {
+    if (id) await api('/admin/categories/'+id, { method:'PUT', body: JSON.stringify(payload) });
+    else await api('/admin/categories', { method:'POST', body: JSON.stringify(payload) });
+    toast('Category saved','success');
+    closeModal();
+    await loadCategories();
+  } catch(e){ toast(e.message,'error'); }
+}
+async function deleteCategory(id){ if(!confirm('Delete this category? Shops will be unlinked.')) return; try{ await api('/admin/categories/'+id,{method:'DELETE'}); toast('Category deleted','success'); await loadCategories(); }catch(e){toast(e.message,'error');} }
+
+// ---------- KYC ----------
+async function loadKyc(){ state.data.kyc = await api('/admin/kyc'); renderKyc(); }
+function renderKyc() {
+  const c = document.getElementById('content');
+  const f = state.filters.kyc || {};
+  const all = state.data.kyc || [];
+  let list = all;
+  if (f.status) list = list.filter(k => k.status === f.status);
+  if (f.q) {
+    const q = f.q.toLowerCase();
+    list = list.filter(k => ((k.fullName||'')+' '+(k.user?.name||'')+' '+(k.user?.phone||'')+' '+(k.docNumber||'')).toLowerCase().includes(q));
+  }
+  const pageItems = paged(list,'kyc');
+  const pending = all.filter(k => k.status === 'PENDING').length;
+  c.innerHTML = `
+    <div class="card">
+      <div class="toolbar">
+        <input placeholder="Search name / phone / document no." value="${f.q||''}" oninput="setFilter('kyc','q',this.value);renderKyc()" />
+        <select onchange="setFilter('kyc','status',this.value);renderKyc()">
+          <option value="">All status</option>
+          <option value="PENDING" ${f.status==='PENDING'?'selected':''}>Pending</option>
+          <option value="APPROVED" ${f.status==='APPROVED'?'selected':''}>Approved</option>
+          <option value="REJECTED" ${f.status==='REJECTED'?'selected':''}>Rejected</option>
+        </select>
+        <span style="margin-left:auto;color:var(--muted);font-size:13px">${pending} pending · ${list.length} shown</span>
+      </div>
+      ${table(['Provider','Phone','Document','Document No.','Status','Submitted','Actions'], pageItems.map(k => `<tr>
+        <td>${k.fullName || k.user?.name || '-'}</td>
+        <td>${k.user?.phone || '-'}</td>
+        <td>${k.docType || '-'}</td>
+        <td>${k.docNumber || '-'}</td>
+        <td>${badgeStatus(k.status)}</td>
+        <td>${fmtDateTime(k.submittedAt)}</td>
+        <td><button class="btn btn-ghost btn-sm" onclick="viewKyc('${k.id}')">View</button></td>
+      </tr>`), 'No KYC requests')}
+      ${pagination('kyc', list.length)}
+    </div>`;
+}
+function viewKyc(id) {
+  const k = (state.data.kyc || []).find(x => x.id === id);
+  if (!k) return;
+  const img = (url, label) => url ? `<div style="margin-top:10px"><div style="font-size:12px;color:var(--muted);font-weight:600;margin-bottom:4px">${label}</div><img src="http://localhost:4000${url}" style="max-width:100%;max-height:260px;border-radius:10px;border:1px solid var(--border)" /></div>` : '';
+  let footer = `<button class="btn btn-ghost" onclick="closeModal()">Close</button>`;
+  if (k.status !== 'APPROVED') footer += `<button class="btn btn-success" onclick="approveKyc('${k.id}')">Approve</button>`;
+  if (k.status !== 'REJECTED') footer += `<button class="btn btn-danger" onclick="rejectKyc('${k.id}')">Reject</button>`;
+  openModal('KYC: ' + (k.fullName || '-'), `
+    <dl class="kv">
+      <dt>Provider</dt><dd>${k.user?.name || '-'}</dd>
+      <dt>Phone</dt><dd>${k.user?.phone || '-'}</dd>
+      <dt>Full name</dt><dd>${k.fullName || '-'}</dd>
+      <dt>Address</dt><dd>${k.address || '-'}${k.city ? ', ' + k.city : ''}</dd>
+      <dt>Document</dt><dd>${k.docType || '-'} · ${k.docNumber || '-'}</dd>
+      <dt>Status</dt><dd>${badgeStatus(k.status)}</dd>
+      ${k.rejectionReason ? `<dt>Rejection reason</dt><dd>${k.rejectionReason}</dd>` : ''}
+      <dt>Submitted</dt><dd>${fmtDateTime(k.submittedAt)}</dd>
+      <dt>Reviewed</dt><dd>${fmtDateTime(k.reviewedAt)}</dd>
+    </dl>
+    ${img(k.docPhotoUrl, 'Document photo')}
+    ${img(k.selfieUrl, 'Selfie')}
+  `, footer);
+}
+async function approveKyc(id) {
+  if (!confirm('Approve this KYC? The provider can then use the app.')) return;
+  try { await api('/admin/kyc/' + id + '/approve', { method: 'POST' }); toast('KYC approved','success'); closeModal(); await loadKyc(); } catch(e) { toast(e.message,'error'); }
+}
+async function rejectKyc(id) {
+  const reason = prompt('Reason for rejection (shown to provider):', 'Details not clear. Please submit again.');
+  if (reason === null) return;
+  try { await api('/admin/kyc/' + id + '/reject', { method: 'POST', body: JSON.stringify({ reason }) }); toast('KYC rejected','success'); closeModal(); await loadKyc(); } catch(e) { toast(e.message,'error'); }
+}
+
+// ---------- Chats ----------
+async function loadChats(){ state.data.chats = await api('/admin/chats'); renderChats(); }
+function renderChats() {
+  const c = document.getElementById('content');
+  const list = state.data.chats || [];
+  const pageItems = paged(list,'chats');
+  c.innerHTML = `
+    <div class="card">
+      ${table(['ID','Customer','Shop','Last Message','Updated','Actions'], pageItems.map(ch=>`<tr>
+        <td>${shortId(ch.id)}</td>
+        <td>${ch.customer?.name||'-'}</td>
+        <td>${ch.shop?.name||'-'}</td>
+        <td>${(ch.messages?.[0]?.content||'').slice(0,40) || (ch.messages?.[0]?.type||'')}</td>
+        <td>${fmtDateTime(ch.updatedAt)}</td>
+        <td><button class="btn btn-ghost btn-sm" onclick="viewChat('${ch.id}')">View</button></td>
+      </tr>`))}
+      ${pagination('chats', list.length)}
+    </div>`;
+}
+async function viewChat(id) {
+  const msgs = await api('/admin/chats/'+id+'/messages');
+  const chat = (state.data.chats||[]).find(c=>c.id===id);
+  openModal('Chat: '+(chat?.customer?.name||'')+' ↔ '+(chat?.shop?.name||''), `
+    <div class="msg-list">
+      ${msgs.map(m=>`<div class="msg ${m.sender?.role==='CUSTOMER'?'me':'them'}">
+        <div class="meta">${m.sender?.name||'User'} (${m.sender?.role}) · ${fmtDateTime(m.createdAt)}</div>
+        ${m.type==='PHOTO' && m.media ? `<img src="http://localhost:4000${m.media.url}" style="max-width:200px;border-radius:8px" />` : ''}
+        <div>${m.content||''}</div>
+      </div>`).join('') || '<div class="empty">No messages</div>'}
+    </div>
+  `, `<button class="btn btn-ghost" onclick="closeModal()">Close</button>`);
+}
+
+// ---------- Reviews ----------
+async function loadReviews(){ state.data.reviews = await api('/admin/reviews'); renderReviews(); }
+function renderReviews() {
+  const c = document.getElementById('content');
+  const list = state.data.reviews || [];
+  const pageItems = paged(list,'reviews');
+  c.innerHTML = `
+    <div class="card">
+      ${table(['ID','Customer','Phone','Shop','Rating','Comment','Date'], pageItems.map(r=>`<tr>
+        <td>${shortId(r.id)}</td>
+        <td>${r.customer?.name||'-'}</td>
+        <td>${r.customer?.phone||'-'}</td>
+        <td>${r.shop?.name||'-'}</td>
+        <td>${r.rating}/5</td>
+        <td>${r.comment||'-'}</td>
+        <td>${fmtDate(r.createdAt)}</td>
+      </tr>`))}
+      ${pagination('reviews', list.length)}
+    </div>`;
+}
+
+// ---------- Reports ----------
+async function loadReports(){ state.data.reports = {}; await renderReports(); }
+async function renderReports() {
+  const c = document.getElementById('content');
+  const period = (state.filters.reports||{}).period || 'monthly';
+  let data = {};
+  try { data = await api('/admin/reports/revenue?period='+period); } catch(e){}
+  const entries = Object.entries(data).sort((a,b)=>a[0].localeCompare(b[0]));
+  const max = Math.max(1, ...entries.map(e=>e[1]));
+  const totalRevenue = entries.reduce((s,e)=>s+(e[1]||0),0);
+  // payment method summary
+  const payments = await api('/admin/payments').catch(()=>[]);
+  const byMethod = {};
+  payments.forEach(p=>{ byMethod[p.method]=(byMethod[p.method]||0)+(p.amount||0); });
+  const totalPaid = Object.values(byMethod).reduce((s,v)=>s+v,0);
+  // booking status summary
+  const bookings = await api('/admin/bookings').catch(()=>[]);
+  const byStatus = {};
+  bookings.forEach(b=>{ byStatus[b.status]=(byStatus[b.status]||0)+1; });
+  const totalBookings = bookings.length;
+  // top shops by revenue
+  const shopsRevenue = {};
+  bookings.forEach(b=>{
+    const name = b.shop?.name || b.shopName || 'Shop';
+    shopsRevenue[name] = (shopsRevenue[name]||0) + (b.totalAmount||0);
+  });
+  const topShops = Object.entries(shopsRevenue).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  // donut for statuses
+  const statusColors = {CONFIRMED:'#2E9B4F',COMPLETED:'#16a34a',PENDING:'#f59e0b',ACCEPTED:'#3b82f6',REJECTED:'#ef4444',CANCELLED:'#94a3b8'};
+  let deg = 0;
+  const statusSegments = Object.entries(byStatus).map(([k,v])=>{
+    const portion = (v/totalBookings)*360;
+    const seg = `${statusColors[k]||'#94a3b8'} ${deg}deg ${deg+portion}deg`;
+    deg += portion;
+    return seg;
+  }).join(', ');
+  const donutBg = statusSegments || '#e2e8f0 0deg 360deg';
+  c.innerHTML = `
+    <div class="card slide-up">
+      <div class="toolbar">
+        <label style="font-weight:600;color:var(--muted)">Period:</label>
+        <select onchange="setFilter('reports','period',this.value);renderReports()">
+          <option value="daily" ${period==='daily'?'selected':''}>Daily</option>
+          <option value="weekly" ${period==='weekly'?'selected':''}>Weekly</option>
+          <option value="monthly" ${period==='monthly'?'selected':''}>Monthly</option>
+        </select>
+        <div style="flex:1"></div>
+        <button class="btn btn-ghost" onclick="window.print()"><i data-lucide="printer"></i> Print</button>
+      </div>
+    </div>
+    <div class="report-grid slide-up">
+      <div class="stat-card gradient">
+        <div class="label">Period Revenue</div>
+        <div class="value">${money(totalRevenue)}</div>
+        <div class="sub">${entries.length} period(s) selected</div>
+      </div>
+      <div class="stat-card green">
+        <div class="label">All Bookings</div>
+        <div class="value">${totalBookings}</div>
+        <div class="sub">${Object.keys(byStatus).length} statuses (all time)</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Avg Payment</div>
+        <div class="value">${money(totalBookings? totalPaid/totalBookings : 0)}</div>
+        <div class="sub">per booking (all time)</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Payments Collected</div>
+        <div class="value">${money(totalPaid)}</div>
+        <div class="sub">${payments.length} payments (all time)</div>
+      </div>
+    </div>
+    <div class="card slide-up">
+      <h3>Revenue Trend (selected period)</h3>
+      <div class="chart">
+        ${entries.map(([k,v])=>`<div class="bar-wrap"><div class="bar-value">${Math.round(v)}</div><div class="bar" style="height:${(v/max)*160}px"></div><div class="bar-label">${k}</div></div>`).join('') || '<div class="empty">No data</div>'}
+      </div>
+    </div>
+    <div class="two-col slide-up">
+      <div class="card">
+        <h3>Booking Status</h3>
+        <div class="donut" style="background: conic-gradient(${donutBg})">
+          <div class="donut-inner">
+            <div class="donut-value">${totalBookings}</div>
+            <div class="donut-label">bookings</div>
+          </div>
+        </div>
+        <div class="legend">
+          ${Object.entries(byStatus).map(([k,v])=>`<div class="legend-item"><span class="legend-dot" style="background:${statusColors[k]||'#94a3b8'}"></span>${k} (${v})</div>`).join('')}
+        </div>
+      </div>
+      <div class="card">
+        <h3>Payment Methods</h3>
+        ${Object.entries(byMethod).map(([k,v])=>`
+          <div style="margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><span>${k}</span><span style="font-weight:700">${money(v)}</span></div>
+            <div style="height:8px;background:#e2e8f0;border-radius:4px;overflow:hidden"><div style="height:100%;width:${totalPaid?(v/totalPaid)*100:0}%;background:var(--primary);border-radius:4px;transition:width .6s ease"></div></div>
+          </div>`).join('') || '<div class="empty">No payments</div>'}
+      </div>
+    </div>
+    <div class="two-col slide-up">
+      <div class="card">
+        <h3>Top Shops by Revenue (all bookings)</h3>
+        ${topShops.length? topShops.map(([name,val],i)=>`
+          <div class="top-shop-row">
+            <div class="top-shop-rank">${i+1}</div>
+            <div class="top-shop-info">
+              <div class="top-shop-name">${name}</div>
+              <div class="top-shop-sub">Revenue share</div>
+            </div>
+            <div class="top-shop-val">${money(val)}</div>
+          </div>`).join('') : '<div class="empty">No data</div>'}
+      </div>
+      <div class="card">
+        <h3>Revenue Table</h3>
+        ${table(['Period','Revenue'], entries.map(([k,v])=>`<tr><td>${k}</td><td>${money(v)}</td></tr>`))}
+      </div>
+    </div>
+  `;
+}
+
+// ---------- Settings ----------
+function renderSettings() {
+  const c = document.getElementById('content');
+  c.innerHTML = `
+    <div class="card">
+      <h3>Platform Settings</h3>
+      <div class="kv">
+        <dt>Commission Rate</dt><dd>10% (configurable in backend)</dd>
+        <dt>API Base</dt><dd>${API}</dd>
+        <dt>Admin Account</dt><dd>admin@bookingapp.com</dd>
+        <dt>Database</dt><dd>PostgreSQL (booking_app)</dd>
+        <dt>OTP Mode</dt><dd>Mock (dev returns code)</dd>
+        <dt>Storage</dt><dd>Local uploads/ (cloud later)</dd>
+        <dt>Masked Calling</dt><dd>Placeholder virtual number (telephony TBD)</dd>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Notes</h3>
+      <ul style="color:var(--muted);font-size:14px;line-height:1.7">
+        <li>Mobile numbers are visible only in this admin panel.</li>
+        <li>Numbers typed in chat are masked automatically.</li>
+        <li>Double-booking prevention is enforced on the server.</li>
+        <li>Use Categories to manage service categories (Hindi + English).</li>
+      </ul>
+    </div>`;
+}
+
+render();
+applyTheme();
+if (window.lucide) lucide.createIcons();
+</script>
+</body>
+</html>

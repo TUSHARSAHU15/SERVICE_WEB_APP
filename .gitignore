@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+.expo/
+.vercel/
+.env
+.env.*
+*.log
+data/*.sqlite
+data/*.sqlite.tmp
+.cloud-attachments/
+.freebuff/
+IMG_*.JPG
+*.zip

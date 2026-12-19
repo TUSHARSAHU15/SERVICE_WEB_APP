@@ -1,0 +1,335 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  OWNER
+  ADMIN
+}
+
+enum BookingStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+enum PaymentMethod {
+  UPI
+  CASH
+  ONLINE
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum MessageType {
+  TEXT
+  PHOTO
+  SYSTEM
+}
+
+enum CouponType {
+  PERCENT
+  FLAT
+}
+
+enum KycStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  phone         String    @unique
+  name          String?
+  email         String?
+  role          Role      @default(CUSTOMER)
+  language      String    @default("en")
+  avatarUrl     String?
+  locationLabel String?
+  latitude      Float?
+  longitude     Float?
+  radiusKm      Float     @default(20)
+  isBlocked     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  ownerShops    Shop[]    @relation("OwnerShops")
+  bookings      Booking[] @relation("CustomerBookings")
+  chatsAsCustomer Chat[]  @relation("CustomerChats")
+  messages      Message[]
+  reviews       Review[]
+  notifications Notification[]
+  kyc           Kyc?
+}
+
+model Kyc {
+  id              String    @id @default(cuid())
+  userId          String    @unique
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName        String
+  address         String
+  city            String?
+  docType         String    @default("PAN")
+  docNumber       String
+  docPhotoUrl     String
+  selfieUrl       String
+  status          KycStatus @default(PENDING)
+  rejectionReason String?
+  submittedAt     DateTime  @default(now())
+  reviewedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Admin {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  role      String   @default("admin")
+  createdAt DateTime @default(now())
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String
+  nameHi      String?
+  slug        String   @unique
+  icon        String?
+  createdAt   DateTime @default(now())
+  shops       Shop[]
+}
+
+model Shop {
+  id            String   @id @default(cuid())
+  ownerId       String
+  owner         User     @relation("OwnerShops", fields: [ownerId], references: [id])
+  categoryId    String?
+  category      Category? @relation(fields: [categoryId], references: [id])
+  name          String
+  ownerName     String?
+  photoUrl      String?
+  address       String?
+  latitude      Float?
+  longitude     Float?
+  phone         String?
+  openTime      String?
+  closeTime     String?
+  rating        Float    @default(0)
+  reviewCount   Int      @default(0)
+  isActive      Boolean  @default(true)
+  isApproved    Boolean  @default(false)
+  isBlocked     Boolean  @default(false)
+  temporarilyClosed Boolean @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  services      Service[]
+  availability  ShopAvailability[]
+  timeSlots     TimeSlot[]
+  bookings      Booking[]
+  chats         Chat[]
+  reviews       Review[]
+  media         Media[]
+}
+
+model Service {
+  id          String   @id @default(cuid())
+  shopId      String
+  shop        Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name        String
+  nameHi      String?
+  description String?
+  price       Float
+  durationMin Int      @default(30)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  bookingServices BookingService[]
+}
+
+model ShopAvailability {
+  id        String   @id @default(cuid())
+  shopId    String
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  isHoliday Boolean  @default(false)
+  openTime  String?
+  closeTime String?
+  createdAt DateTime @default(now())
+
+  @@unique([shopId, date])
+}
+
+model TimeSlot {
+  id        String   @id @default(cuid())
+  shopId    String
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  startTime String
+  endTime   String
+  isAvailable Boolean @default(true)
+  isBooked  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  booking   Booking?
+
+  @@unique([shopId, date, startTime])
+}
+
+model Booking {
+  id          String        @id @default(cuid())
+  customerId  String
+  customer    User          @relation("CustomerBookings", fields: [customerId], references: [id])
+  shopId      String
+  shop        Shop          @relation(fields: [shopId], references: [id])
+  timeSlotId  String?       @unique
+  timeSlot    TimeSlot?     @relation(fields: [timeSlotId], references: [id])
+  date        DateTime      @db.Date
+  startTime   String
+  status      BookingStatus @default(PENDING)
+  notes       String?
+  couponId    String?
+  coupon      Coupon?       @relation(fields: [couponId], references: [id])
+  discount    Float         @default(0)
+  totalAmount Float         @default(0)
+  commission  Float         @default(0)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  services    BookingService[]
+  payment     Payment?
+  commissionRecord Commission?
+  chat        Chat?
+  review      Review?
+}
+
+model BookingService {
+  id        String   @id @default(cuid())
+  bookingId String
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  serviceId String
+  service   Service  @relation(fields: [serviceId], references: [id])
+  price     Float
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  bookingId     String        @unique
+  booking       Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  method        PaymentMethod
+  status        PaymentStatus @default(PENDING)
+  amount        Float
+  transactionId String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model Commission {
+  id        String   @id @default(cuid())
+  bookingId String   @unique
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  amount    Float
+  rate      Float
+  createdAt DateTime @default(now())
+}
+
+model Chat {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   User     @relation("CustomerChats", fields: [customerId], references: [id])
+  shopId     String
+  shop       Shop     @relation(fields: [shopId], references: [id])
+  bookingId  String?  @unique
+  booking    Booking? @relation(fields: [bookingId], references: [id])
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  messages   Message[]
+}
+
+model Message {
+  id        String      @id @default(cuid())
+  chatId    String
+  chat      Chat        @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User        @relation(fields: [senderId], references: [id])
+  type      MessageType @default(TEXT)
+  content   String?
+  mediaId   String?
+  media     Media?      @relation(fields: [mediaId], references: [id])
+  isRead    Boolean     @default(false)
+  createdAt DateTime    @default(now())
+}
+
+model Media {
+  id        String   @id @default(cuid())
+  shopId    String?
+  shop      Shop?    @relation(fields: [shopId], references: [id])
+  uploaderId String?
+  url       String
+  mimeType  String?
+  size      Int?
+  createdAt DateTime @default(now())
+
+  messages  Message[]
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  type      String
+  data      Json?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  customerId String
+  customer  User     @relation(fields: [customerId], references: [id])
+  shopId    String
+  shop      Shop     @relation(fields: [shopId], references: [id])
+  bookingId String?  @unique
+  booking   Booking? @relation(fields: [bookingId], references: [id])
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+}
+
+model Coupon {
+  id          String     @id @default(cuid())
+  code        String     @unique
+  type        CouponType
+  value       Float
+  minAmount   Float?
+  maxDiscount Float?
+  validFrom   DateTime
+  validTo     DateTime
+  usageLimit  Int?
+  usedCount   Int        @default(0)
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+
+  bookings    Booking[]
+}

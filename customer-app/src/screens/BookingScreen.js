@@ -1,0 +1,442 @@
+import React, { useEffect, useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { api } from '../api';
+import { useLang } from '../i18n';
+import { colors, brandGradient, greenGradient, orangeGradient } from '../theme';
+import ScreenHeader from '../components/ScreenHeader';
+import { GradientButton, InfoStrip } from '../components/UI';
+import { toneAt } from '../icons';
+
+function ymd(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${dd}`;
+}
+
+function formatTime(str) {
+  if (!str) return '';
+  const [hStr, mStr = '00'] = String(str).split(':');
+  const h = parseInt(hStr, 10);
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 || 12;
+  return `${h12}${mStr === '00' ? '' : ':' + mStr} ${ampm}`;
+}
+
+export default function BookingScreen({ route, navigation }) {
+  const { t } = useLang();
+  const { shopId } = route.params || {};
+  const [step, setStep] = useState('services');
+  const [shop, setShop] = useState(null);
+  const [services, setServices] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedIds, setSelectedIds] = useState(route.params?.serviceIds || []);
+  const [notes, setNotes] = useState('');
+  const [days] = useState(() => Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() + i);
+    return { iso: ymd(d), dayNum: d.getDate(), week: d.toLocaleDateString('en-US', { weekday: 'short' }) };
+  }));
+  const [date, setDate] = useState(ymd(new Date()));
+  const [slots, setSlots] = useState([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [slotId, setSlotId] = useState(route.params?.slotId || null);
+  const [couponCode, setCouponCode] = useState('');
+  const [method, setMethod] = useState('CASH');
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      setLoading(true);
+      try {
+        const [sh, sv] = await Promise.all([
+          api('/shops/' + shopId),
+          api('/services/shop/' + shopId),
+        ]);
+        setShop(sh);
+        setServices(sv);
+      } catch (e) { Alert.alert('Error', e.message); }
+      finally { setLoading(false); }
+    })();
+  }, [shopId]);
+
+  useEffect(() => {
+    (async () => {
+      setLoadingSlots(true);
+      try {
+        const sl = await api('/slots?shopId=' + shopId + '&date=' + date);
+        setSlots(sl);
+        setSlotId(prev => (sl.some(s => s.id === prev && s.isAvailable && !s.isBooked) ? prev : null));
+      } catch (e) { setSlots([]); }
+      finally { setLoadingSlots(false); }
+    })();
+  }, [date, shopId]);
+
+  const selectedServices = services.filter(s => selectedIds.includes(s.id));
+  const subtotal = selectedServices.reduce((sum, s) => sum + Number(s.price || 0), 0);
+  const totalDuration = selectedServices.reduce((sum, s) => sum + (s.durationMin || 30), 0) || 30;
+  const selectedSlot = slots.find(s => s.id === slotId);
+  const availableSlots = slots.filter(s => s.isAvailable && !s.isBooked);
+  const shopName = shop?.name || route.params?.shopName || '';
+
+  function toggleService(id) {
+    setSelectedIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+  }
+
+  function handleBack() {
+    if (step === 'services') return navigation.goBack();
+    setStep(step === 'confirm' ? 'schedule' : 'services');
+  }
+
+  async function book() {
+    if (!slotId) return Alert.alert('', t('selectSlotFirst'));
+    setSubmitting(true);
+    try {
+      const booking = await api('/bookings', {
+        method: 'POST',
+        body: JSON.stringify({
+          shopId,
+          timeSlotId: slotId,
+          serviceIds: selectedIds,
+          couponCode: couponCode.trim() || undefined,
+          notes: notes.trim() || undefined,
+        }),
+      });
+      await api('/payments', {
+        method: 'POST',
+        body: JSON.stringify({ bookingId: booking.id, method, amount: booking.totalAmount }),
+      });
+      Alert.alert(t('bookedTitle'), t('bookedMsg'), [
+        { text: 'OK', onPress: () => navigation.reset({ index: 1, routes: [{ name: 'Home' }, { name: 'MyBookings' }] }) },
+      ]);
+    } catch (e) { Alert.alert('Error', e.message); }
+    finally { setSubmitting(false); }
+  }
+
+  const monthLabel = new Date(date + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const dateLabel = new Date(date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const stepIndex = step === 'services' ? 0 : step === 'schedule' ? 1 : 2;
+
+  return (
+    <View style={styles.container}>
+      <ScreenHeader navigation={navigation} brand gradient={brandGradient} onBack={handleBack} />
+
+      <View style={styles.progressRow}>
+        {[0, 1, 2].map(i => (
+          <View key={i} style={[styles.progressBar, i <= stepIndex ? styles.progressBarActive : null]} />
+        ))}
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+        {loading ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.orange} /> : null}
+
+        {!loading && step === 'services' ? (
+          <View>
+            <Text style={styles.h1}>{t('selectServicesTitle', { shop: shopName })}</Text>
+            <Text style={styles.sub}>{t('selectServicesSub')}</Text>
+
+            {services.length === 0 ? (
+              <View style={styles.emptyBox}><Text style={styles.emptyText}>{t('noServices')}</Text></View>
+            ) : services.map(s => {
+              const checked = selectedIds.includes(s.id);
+              return (
+                <TouchableOpacity key={s.id} style={styles.svcRow} activeOpacity={0.8} onPress={() => toggleService(s.id)}>
+                  <View style={[styles.checkbox, checked && styles.checkboxOn]}>
+                    {checked ? <Ionicons name="checkmark" size={16} color="#fff" /> : null}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.svcRowName}>{s.name}</Text>
+                    <Text style={styles.svcRowDur}>{s.durationMin || 30} {t('min')}</Text>
+                  </View>
+                  <Text style={styles.svcRowPrice}>₹ {Number(s.price) % 1 === 0 ? Number(s.price) : Number(s.price).toFixed(2)}</Text>
+                </TouchableOpacity>
+              );
+            })}
+
+            <View style={styles.totalCard}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.totalLabel}>{t('totalLabel')}</Text>
+                <Text style={styles.totalNames} numberOfLines={2}>
+                  {selectedServices.length ? `(${selectedServices.map(s => s.name).join(' + ')})` : t('selectAtLeastOne')}
+                </Text>
+              </View>
+              <Text style={styles.totalAmount}>₹ {subtotal}</Text>
+            </View>
+
+            <View style={styles.notesBox}>
+              <Ionicons name="create-outline" size={18} color="#7F8B84" />
+              <TextInput
+                style={styles.notesInput}
+                value={notes}
+                onChangeText={setNotes}
+                placeholder={t('problemPh')}
+                placeholderTextColor="#8B978E"
+                multiline={false}
+              />
+            </View>
+
+            <GradientButton
+              label={t('next')}
+              iconRight="arrow-forward"
+              gradient={greenGradient}
+              disabled={selectedIds.length === 0}
+              onPress={() => setStep('schedule')}
+              style={{ marginTop: 14 }}
+            />
+          </View>
+        ) : null}
+
+        {!loading && step === 'schedule' ? (
+          <View>
+            <Text style={styles.h1}>{t('chooseDateTitle')}</Text>
+            <Text style={styles.sub}>{t('chooseDateSub')}</Text>
+
+            <View style={styles.monthRow}>
+              <Ionicons name="chevron-back" size={17} color="#B4BDB6" />
+              <Text style={styles.monthText}>{monthLabel}</Text>
+              <Ionicons name="chevron-forward" size={17} color="#B4BDB6" />
+            </View>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
+              {days.map((d, i) => {
+                const active = date === d.iso;
+                return (
+                  <TouchableOpacity key={d.iso} style={[styles.dayCard, active && styles.dayCardActive]} onPress={() => setDate(d.iso)}>
+                    <Text style={[styles.dayWeek, active && styles.dayTextLight]}>{d.week}</Text>
+                    <Text style={[styles.dayNum, active && styles.dayTextLight]}>{d.dayNum}</Text>
+                    <Text style={[styles.daySub, active && styles.dayTextLight]}>
+                      {i === 0 ? t('todayLabel') : i === 1 ? t('tomorrowLabel') : ' '}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <Text style={[styles.h2, { marginTop: 16 }]}>{t('chooseTime')}</Text>
+            {loadingSlots ? (
+              <ActivityIndicator style={{ marginTop: 16 }} color={colors.orange} />
+            ) : availableSlots.length === 0 ? (
+              <View style={styles.emptyBox}><Text style={styles.emptyText}>{t('noSlots')}</Text></View>
+            ) : (
+              <View style={styles.slotGrid}>
+                {availableSlots.map(s => {
+                  const active = slotId === s.id;
+                  return (
+                    <TouchableOpacity key={s.id} style={[styles.slotChip, active && styles.slotChipActive]} onPress={() => setSlotId(s.id)}>
+                      <Text style={[styles.slotText, active && styles.dayTextLight]}>{formatTime(s.startTime)}</Text>
+                      {active ? <Ionicons name="checkmark" size={13} color="#fff" /> : null}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
+
+            <GradientButton
+              label={t('next')}
+              iconRight="arrow-forward"
+              gradient={greenGradient}
+              disabled={!slotId}
+              onPress={() => setStep('confirm')}
+              style={{ marginTop: 18 }}
+            />
+          </View>
+        ) : null}
+
+        {!loading && step === 'confirm' ? (
+          <View>
+            <Text style={styles.h1}>{t('bookingDetails')}</Text>
+
+            <View style={styles.shopCard}>
+              <View style={[styles.shopIco, { backgroundColor: toneAt(0).circleBg }]}>
+                <Ionicons name="construct" size={22} color={toneAt(0).ico} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.shopName}>{shopName}</Text>
+                <View style={styles.metaRow}>
+                  <Ionicons name="star" size={12} color={colors.yellow} />
+                  <Text style={styles.metaText}> {Number(shop?.rating || 0).toFixed(1)}</Text>
+                  <Text style={styles.metaText}> • {shop?.category?.name || ''}</Text>
+                </View>
+                {shop?.address ? (
+                  <View style={styles.metaRow}>
+                    <Ionicons name="location" size={12} color={colors.green} />
+                    <Text style={styles.metaText} numberOfLines={1}> {shop.address}</Text>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+
+            <View style={styles.serviceCard}>
+              <View style={styles.serviceCardHead}>
+                <View style={styles.serviceCardIco}>
+                  <Ionicons name="construct" size={16} color="#fff" />
+                </View>
+                <Text style={styles.serviceCardTitle}>{t('serviceDetails')}</Text>
+              </View>
+              <Text style={styles.serviceCardNames}>{selectedServices.map(s => s.name).join(' + ')}</Text>
+              <Text style={styles.serviceCardSub}>{totalDuration} {t('min')}</Text>
+              <View style={styles.serviceCardDivider} />
+              <View style={styles.serviceCardMetaRow}>
+                <View style={styles.serviceMetaItem}>
+                  <Ionicons name="calendar" size={15} color={colors.orange} />
+                  <Text style={styles.serviceMetaText}>{dateLabel}</Text>
+                </View>
+                <View style={styles.serviceMetaItem}>
+                  <Ionicons name="time" size={15} color={colors.orange} />
+                  <Text style={styles.serviceMetaText}>{formatTime(selectedSlot?.startTime)}</Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.billCard}>
+              <Text style={styles.billTitle}>{t('billDetails')}</Text>
+              <View style={styles.billRow}>
+                <Text style={styles.billLabel}>{t('serviceFee')}</Text>
+                <Text style={styles.billValue}>₹{subtotal}</Text>
+              </View>
+              <View style={styles.billRow}>
+                <Text style={styles.billLabel}>{t('platformFee')}</Text>
+                <Text style={[styles.billValue, { color: colors.green }]}>{t('free')}</Text>
+              </View>
+
+              <View style={styles.couponBox}>
+                <Ionicons name="ticket-outline" size={16} color={colors.orange} />
+                <TextInput
+                  style={styles.couponInput}
+                  value={couponCode}
+                  onChangeText={setCouponCode}
+                  placeholder={t('couponCode')}
+                  placeholderTextColor="#8B978E"
+                  autoCapitalize="characters"
+                />
+              </View>
+
+              <Text style={styles.methodLabel}>{t('paymentMethod')}</Text>
+              <View style={styles.methodRow}>
+                {['CASH', 'UPI', 'ONLINE'].map(m => {
+                  const active = method === m;
+                  return (
+                    <TouchableOpacity key={m} style={[styles.methodChip, active && styles.methodChipActive]} onPress={() => setMethod(m)}>
+                      <Text style={[styles.methodText, active && { color: '#fff' }]}>{m === 'ONLINE' ? 'Online' : m === 'CASH' ? 'Cash' : 'UPI'}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <View style={styles.billDivider} />
+              <View style={styles.totalRow}>
+                <Text style={styles.totalPayable}>{t('totalPayable')}</Text>
+                <Text style={styles.totalBig}>₹{subtotal}</Text>
+              </View>
+            </View>
+
+            <GradientButton
+              label={t('bookNow')}
+              gradient={orangeGradient}
+              loading={submitting}
+              onPress={book}
+              style={{ marginTop: 14 }}
+            />
+
+            <View style={styles.noteRow}>
+              <Ionicons name="shield-checkmark" size={14} color={colors.green} />
+              <Text style={styles.noteText}>{t('securePay')}</Text>
+            </View>
+            <InfoStrip icon="lock-closed" text={t('rateClear')} tone="orange" style={{ marginTop: 10 }} />
+          </View>
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.cream },
+  progressRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 14, paddingTop: 10 },
+  progressBar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: '#E2E7DE' },
+  progressBarActive: { backgroundColor: colors.orange },
+  h1: { fontSize: 21, fontWeight: '900', color: colors.ink, lineHeight: 27 },
+  h2: { fontSize: 16.5, fontWeight: '900', color: colors.ink, marginBottom: 8 },
+  sub: { fontSize: 12, color: colors.muted, marginTop: 4, marginBottom: 14 },
+  emptyBox: { backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: colors.line, padding: 18, alignItems: 'center', marginVertical: 8 },
+  emptyText: { color: colors.muted, fontSize: 12, fontWeight: '600' },
+  svcRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 14,
+    borderWidth: 1.4, borderColor: colors.line, padding: 12, marginBottom: 9,
+  },
+  checkbox: { width: 25, height: 25, borderRadius: 8, borderWidth: 2, borderColor: '#C9D2CB', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  checkboxOn: { backgroundColor: colors.green, borderColor: colors.green },
+  svcRowName: { fontSize: 14, fontWeight: '800', color: colors.ink },
+  svcRowDur: { fontSize: 10.5, color: colors.muted, marginTop: 1 },
+  svcRowPrice: { fontSize: 14.5, fontWeight: '900', color: colors.orangeDeep },
+  totalCard: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: '#EDF7E8', borderRadius: 16,
+    borderWidth: 1.4, borderColor: '#C7E1BF', padding: 14, marginTop: 4, marginBottom: 12,
+  },
+  totalLabel: { fontSize: 16, fontWeight: '900', color: colors.ink },
+  totalNames: { fontSize: 10.5, color: colors.muted, marginTop: 3 },
+  totalAmount: { fontSize: 26, fontWeight: '900', color: colors.greenDeep },
+  notesBox: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderRadius: 14,
+    borderWidth: 1.4, borderColor: colors.line, paddingHorizontal: 12, height: 46,
+  },
+  notesInput: { flex: 1, fontSize: 13, color: colors.ink, paddingVertical: 0 },
+  monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, marginBottom: 10 },
+  monthText: { fontSize: 14.5, fontWeight: '900', color: colors.ink },
+  dayCard: {
+    width: 66, paddingVertical: 10, borderRadius: 14, borderWidth: 1.4, borderColor: colors.line,
+    backgroundColor: '#fff', alignItems: 'center',
+  },
+  dayCardActive: { backgroundColor: colors.orange, borderColor: colors.orange },
+  dayWeek: { fontSize: 10, fontWeight: '800', color: colors.muted, textTransform: 'uppercase' },
+  dayNum: { fontSize: 20, fontWeight: '900', color: colors.ink, marginTop: 2 },
+  daySub: { fontSize: 9, fontWeight: '700', color: colors.green, marginTop: 1 },
+  dayTextLight: { color: '#fff' },
+  slotGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  slotChip: {
+    width: '31.5%', paddingVertical: 11, borderRadius: 12, borderWidth: 1.4, borderColor: colors.line,
+    backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4,
+  },
+  slotChipActive: { backgroundColor: colors.orange, borderColor: colors.orange },
+  slotText: { fontSize: 12, fontWeight: '800', color: colors.ink },
+  shopCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 16,
+    borderWidth: 1, borderColor: colors.line, padding: 12, marginTop: 12,
+  },
+  shopIco: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  shopName: { fontSize: 15.5, fontWeight: '900', color: colors.ink },
+  metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 3 },
+  metaText: { fontSize: 11, color: colors.muted, fontWeight: '600' },
+  serviceCard: { backgroundColor: '#E9F6E5', borderRadius: 16, borderWidth: 1.4, borderColor: '#BFDDB7', padding: 14, marginTop: 12 },
+  serviceCardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  serviceCardIco: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
+  serviceCardTitle: { fontSize: 15, fontWeight: '900', color: colors.greenDeep },
+  serviceCardNames: { fontSize: 13.5, fontWeight: '800', color: colors.ink, marginTop: 8 },
+  serviceCardSub: { fontSize: 11, color: colors.muted, marginTop: 2 },
+  serviceCardDivider: { height: 1, backgroundColor: '#C7E1BF', marginVertical: 10 },
+  serviceCardMetaRow: { flexDirection: 'row', gap: 18 },
+  serviceMetaItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  serviceMetaText: { fontSize: 12.5, fontWeight: '800', color: colors.ink },
+  billCard: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 14, marginTop: 12 },
+  billTitle: { fontSize: 15.5, fontWeight: '900', color: colors.ink, marginBottom: 10 },
+  billRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  billLabel: { fontSize: 12.5, color: colors.muted, fontWeight: '600' },
+  billValue: { fontSize: 13, fontWeight: '800', color: colors.ink },
+  couponBox: {
+    flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1.2, borderColor: colors.line,
+    borderRadius: 11, paddingHorizontal: 10, height: 42, marginTop: 4,
+  },
+  couponInput: { flex: 1, fontSize: 12.5, color: colors.ink, paddingVertical: 0 },
+  methodLabel: { fontSize: 10.5, fontWeight: '800', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4, marginTop: 12, marginBottom: 6 },
+  methodRow: { flexDirection: 'row', gap: 8 },
+  methodChip: { flex: 1, paddingVertical: 9, borderRadius: 11, borderWidth: 1.2, borderColor: colors.line, alignItems: 'center', backgroundColor: '#fff' },
+  methodChipActive: { backgroundColor: colors.green, borderColor: colors.green },
+  methodText: { fontSize: 12, fontWeight: '800', color: colors.ink },
+  billDivider: { height: 1, backgroundColor: colors.line, marginVertical: 12 },
+  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  totalPayable: { fontSize: 14, fontWeight: '900', color: colors.ink },
+  totalBig: { fontSize: 24, fontWeight: '900', color: colors.greenDeep },
+  noteRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 10 },
+  noteText: { fontSize: 11, color: colors.muted, fontWeight: '700' },
+});
