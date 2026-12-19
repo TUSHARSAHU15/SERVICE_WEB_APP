@@ -11,6 +11,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { colors, headerGradient } from '../theme';
 import { loadLocation, saveLocation } from '../location';
 import { serviceIcon, toneAt } from '../icons';
+import LocationPicker from '../components/LocationPicker';
 import { Wordmark } from '../components/BrandLogo';
 import BottomNav from '../components/BottomNav';
 import { GradientButton, InfoStrip } from '../components/UI';
@@ -90,6 +91,7 @@ export default function HomeScreen({ navigation }) {
     setLocation(v);
     setPendingRange(Math.round(v.radiusKm));
     setEditOpen(false);
+    loadShops(categoryId, v, qSubmitted ? q.trim() : '');
   }
 
   async function applyRange() {
@@ -333,18 +335,17 @@ export default function HomeScreen({ navigation }) {
                 <Ionicons name="close" size={22} color={colors.muted} />
               </TouchableOpacity>
             </View>
-            <Text style={styles.label}>{t('areaName')}</Text>
-            <TextInput style={styles.input} value={locLabel} onChangeText={setLocLabel} placeholder={t('nearbyArea')} />
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>Latitude</Text>
-                <TextInput style={styles.input} value={lat} onChangeText={setLat} keyboardType="numeric" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>Longitude</Text>
-                <TextInput style={styles.input} value={lng} onChangeText={setLng} keyboardType="numeric" />
-              </View>
-            </View>
+            <LocationPicker
+              label={locLabel}
+              lat={lat}
+              lng={lng}
+              onChange={({ label: l, lat: la, lng: lo }) => {
+                setLocLabel(l || '');
+                setLat(la != null ? String(la) : '');
+                setLng(lo != null ? String(lo) : '');
+              }}
+              t={t}
+            />
             <Text style={styles.label}>{t('rangeKm')}</Text>
             <View style={styles.chipRow}>
               {RANGE_OPTIONS.map(km => {

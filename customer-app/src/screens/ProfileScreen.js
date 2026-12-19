@@ -6,6 +6,7 @@ import { useAuth } from '../../App';
 import { useLang } from '../i18n';
 import { colors, greenGradient } from '../theme';
 import { loadLocation, saveLocation } from '../location';
+import LocationPicker from '../components/LocationPicker';
 import ScreenHeader from '../components/ScreenHeader';
 import BottomNav from '../components/BottomNav';
 import { GradientButton, Avatar, OutlineButton } from '../components/UI';
@@ -109,18 +110,17 @@ export default function ProfileScreen({ navigation }) {
             <Ionicons name="location" size={17} color={colors.green} />
             <Text style={styles.cardTitle}>{t('locationRange')}</Text>
           </View>
-          <Text style={styles.label}>{t('areaName')}</Text>
-          <TextInput style={styles.input} value={locationLabel} onChangeText={setLocationLabel} placeholder={t('nearbyArea')} placeholderTextColor="#9AA69D" />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>{t('latitude')}</Text>
-              <TextInput style={styles.input} value={lat} onChangeText={setLat} keyboardType="numeric" placeholder="21.209" placeholderTextColor="#9AA69D" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>{t('longitude')}</Text>
-              <TextInput style={styles.input} value={lng} onChangeText={setLng} keyboardType="numeric" placeholder="81.378" placeholderTextColor="#9AA69D" />
-            </View>
-          </View>
+          <LocationPicker
+            label={locationLabel}
+            lat={lat}
+            lng={lng}
+            onChange={({ label: l, lat: la, lng: lo }) => {
+              setLocationLabel(l || '');
+              setLat(la != null ? String(la) : '');
+              setLng(lo != null ? String(lo) : '');
+            }}
+            t={t}
+          />
           <Text style={styles.label}>{t('rangeKm')}</Text>
           <View style={styles.chipRow}>
             {RANGE_OPTIONS.map(km => {

@@ -6,7 +6,7 @@ import { useLang } from '../i18n';
 import { colors, brandGradient, greenGradient, orangeGradient } from '../theme';
 import ScreenHeader from '../components/ScreenHeader';
 import { GradientButton, InfoStrip } from '../components/UI';
-import { toneAt } from '../icons';
+import { toneAt, serviceIcon } from '../icons';
 
 function ymd(d) {
   const y = d.getFullYear();
@@ -249,7 +249,7 @@ export default function BookingScreen({ route, navigation }) {
 
             <View style={styles.shopCard}>
               <View style={[styles.shopIco, { backgroundColor: toneAt(0).circleBg }]}>
-                <Ionicons name="construct" size={22} color={toneAt(0).ico} />
+                <Ionicons name={serviceIcon(shop?.category) || 'construct'} size={22} color={toneAt(0).ico} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.shopName}>{shopName}</Text>

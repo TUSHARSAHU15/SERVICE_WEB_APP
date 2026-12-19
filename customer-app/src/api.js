@@ -1,8 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Change this to your machine's LAN IP when running on a real device.
-export const API_BASE = 'http://localhost:4000/api';
-export const UPLOADS_BASE = 'http://localhost:4000';
+// API base URLs come from src/config.js (see config.example.js).
+import { API_BASE as CONFIG_API_BASE, UPLOADS_BASE as CONFIG_UPLOADS_BASE } from './config';
+export const API_BASE = CONFIG_API_BASE;
+export const UPLOADS_BASE = CONFIG_UPLOADS_BASE;
 
 let token = null;
 export async function loadToken() {

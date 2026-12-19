@@ -1,14 +1,11 @@
 export const serviceIcon = (cat) => {
   const key = (cat?.slug || cat?.name || '').toLowerCase();
   if (key.includes('salon')) return 'cut';
-  if (key.includes('doctor') || key.includes('medical')) return 'medkit';
-  if (key.includes('car')) return 'car-sport';
-  if (key.includes('hall')) return 'business';
-  if (key.includes('bike')) return 'bicycle';
   if (key.includes('electric') || key.includes('bijli')) return 'flash';
   if (key.includes('plumb')) return 'water';
-  if (key.includes('wash')) return 'shirt';
-  if (key.includes('krishi') || key.includes('kisan')) return 'leaf';
+  if (key.includes('farmer') || key.includes('krishi') || key.includes('kisan')) return 'leaf';
+  if (key.includes('car')) return 'car-sport';
+  if (key.includes('bike') || key.includes('repair')) return 'build';
   return 'construct';
 };
 

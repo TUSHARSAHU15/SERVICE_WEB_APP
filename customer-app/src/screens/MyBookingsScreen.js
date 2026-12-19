@@ -7,7 +7,7 @@ import { colors } from '../theme';
 import ScreenHeader from '../components/ScreenHeader';
 import BottomNav from '../components/BottomNav';
 import { StatusPill } from '../components/UI';
-import { toneAt } from '../icons';
+import { toneAt, serviceIcon } from '../icons';
 
 function formatTime(str) {
   if (!str) return '';
@@ -66,7 +66,7 @@ export default function MyBookingsScreen({ navigation }) {
       <View style={styles.card}>
         <View style={styles.cardHead}>
           <View style={[styles.shopIco, { backgroundColor: tone.circleBg }]}>
-            <Ionicons name="construct" size={20} color={tone.ico} />
+            <Ionicons name={serviceIcon(b.shop?.category) || 'construct'} size={20} color={tone.ico} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.title} numberOfLines={1}>{b.shop?.name || ''}</Text>

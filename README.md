@@ -82,7 +82,12 @@ The admin panel is a static site. Serve the `admin-web/` folder with any static 
    ```bash
    npx expo export --platform web
    ```
-3. Point the app at the backend API by updating `customer-app/src/api.js` (or the relevant base URL constant) to your backend URL.
+3. Point the app at the backend API by editing `customer-app/src/config.js`:
+   ```js
+   export const API_BASE = 'http://localhost:4000/api';
+   export const UPLOADS_BASE = 'http://localhost:4000';
+   ```
+   A default `config.js` is included. See `customer-app/src/config.example.js`. On a real device, use your machine's LAN IP (e.g. `http://192.168.x.x:4000/api`).
 
 ## Key features implemented
 - OTP auth (dev returns code), JWT
