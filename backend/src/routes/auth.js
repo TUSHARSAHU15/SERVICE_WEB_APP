@@ -20,13 +20,14 @@ router.post('/verify-otp', async (req, res) => {
   if (!phone || !code) return res.status(400).json({ error: 'phone and code required' });
   if (!verifyOtp(phone, code)) return res.status(400).json({ error: 'Invalid or expired OTP' });
 
+  const requestedRole = role === 'owner' ? 'OWNER' : 'CUSTOMER';
   let user = await prisma.user.findUnique({ where: { phone } });
   if (!user) {
     user = await prisma.user.create({
-      data: { phone, name: name || null, role: role === 'owner' ? 'OWNER' : 'CUSTOMER' },
+      data: { phone, name: name || null, role: requestedRole },
     });
-  } else if (role) {
-    // allow role upgrade only if not set
+  } else if (user.role !== requestedRole) {
+    return res.status(400).json({ error: 'This number is already registered as ' + (user.role === 'OWNER' ? 'a service provider' : 'a customer') });
   }
   const token = signToken({ userId: user.id, role: user.role });
   res.json({ token, user: { id: user.id, phone: user.phone, name: user.name, role: user.role } });

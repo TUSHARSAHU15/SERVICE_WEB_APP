@@ -86,7 +86,7 @@ export default function OwnerShopsScreen({ navigation }) {
                 <Ionicons name="time-outline" size={14} color={colors.greenDeep} />
                 <Text style={[styles.btnText, { color: colors.greenDeep }]}>{t('slots')}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.btn, { backgroundColor: colors.blueSoft }]} onPress={() => navigation.navigate('OwnerBookings', { shopId: shop.id })}>
+              <TouchableOpacity style={[styles.btn, { backgroundColor: colors.greenSoft }]} onPress={() => navigation.navigate('OwnerBookings', { shopId: shop.id })}>
                 <Ionicons name="calendar-outline" size={14} color="#1F6EA0" />
                 <Text style={[styles.btnText, { color: '#1F6EA0' }]}>{t('bookings')}</Text>
               </TouchableOpacity>

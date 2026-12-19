@@ -67,7 +67,7 @@ export default function OwnerHomeScreen({ navigation }) {
   const quick = [
     { label: t('myShops'), icon: 'storefront', color: colors.orange, bg: colors.orangeSoft, screen: 'OwnerShops' },
     { label: t('bookings'), icon: 'calendar', color: colors.green, bg: colors.greenSoft, screen: 'OwnerBookings', params: {} },
-    { label: t('earnings'), icon: 'wallet', color: colors.blue, bg: colors.blueSoft, screen: 'OwnerEarnings' },
+    { label: t('earnings'), icon: 'wallet', color: colors.green, bg: colors.greenSoft, screen: 'OwnerEarnings' },
     { label: t('chats'), icon: 'chatbubble-ellipses', color: '#C98A10', bg: '#FFF1D2', screen: 'ChatList' },
   ];
 
@@ -129,8 +129,8 @@ export default function OwnerHomeScreen({ navigation }) {
                 <Text style={styles.tileValue}>₹{req.totalAmount}</Text>
               </View>
               <View style={styles.tile}>
-                <View style={[styles.tileIco, { backgroundColor: colors.blueSoft }]}>
-                  <Ionicons name="time" size={17} color={colors.blue} />
+                <View style={[styles.tileIco, { backgroundColor: colors.greenSoft }]}>
+                  <Ionicons name="time" size={17} color={colors.green} />
                 </View>
                 <Text style={styles.tileLabel}>{t('kitnaTime')}</Text>
                 <Text style={styles.tileValue}>{t('durationMinLabel', { min: reqDuration })}</Text>
@@ -171,7 +171,7 @@ export default function OwnerHomeScreen({ navigation }) {
             <Text style={styles.statLabel}>{t('bookings')}</Text>
           </View>
           <View style={[styles.stat, { backgroundColor: '#EAF5FB', borderColor: '#C6E1F1' }]}>
-            <Ionicons name="hourglass" size={18} color={colors.blue} />
+            <Ionicons name="hourglass" size={18} color={colors.green} />
             <Text style={styles.statVal}>{pendingList.length}</Text>
             <Text style={styles.statLabel}>{t('pending')}</Text>
           </View>

@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, setToken } from '../api';
 import { useAuth } from '../../App';
 import { useLang } from '../i18n';
-import { colors, brandGradient, greenGradient, blueGradient } from '../theme';
+import { colors, brandGradient, greenGradient } from '../theme';
 import { BrandMark, Wordmark } from '../components/BrandLogo';
 import { GradientButton } from '../components/UI';
 
@@ -21,8 +21,8 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
 
   const isOwner = role === 'owner';
-  const heroGradient = isOwner ? blueGradient : brandGradient;
-  const actionGradient = isOwner ? blueGradient : greenGradient;
+  const heroGradient = brandGradient;
+  const actionGradient = greenGradient;
 
   async function sendOtp() {
     if (!phone) return Alert.alert('Enter phone');
@@ -131,8 +131,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center', backgroundColor: '#fff', flexDirection: 'row', gap: 6,
   },
   roleBtnActive: { backgroundColor: colors.green, borderColor: colors.green },
+  roleBtnOwner: { backgroundColor: colors.orange, borderColor: colors.orange },
   roleText: { fontWeight: '800', color: colors.ink, fontSize: 12.5 },
-  roleBtnOwner: { backgroundColor: colors.blue, borderColor: colors.blue },
   roleTextActive: { color: '#fff' },
   fieldBox: {
     flexDirection: 'row', alignItems: 'center', borderWidth: 1.4, borderColor: colors.line, borderRadius: 13,
