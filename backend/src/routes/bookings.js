@@ -129,7 +129,7 @@ router.post('/:id/reject', authRequired, requireRole('OWNER'), async (req, res) 
   const booking = await prisma.booking.findUnique({ where: { id: req.params.id }, include: { shop: true, timeSlot: true } });
   if (!booking || booking.shop.ownerId !== req.user.userId) return res.status(403).json({ error: 'Forbidden' });
   await prisma.$transaction(async (tx) => {
-    await tx.booking.update({ where: { id: req.params.id }, data: { status: 'REJECTED' } });
+    await tx.booking.update({ where: { id: req.params.id }, data: { status: 'REJECTED', timeSlotId: null } });
     if (booking.timeSlotId) await tx.timeSlot.update({ where: { id: booking.timeSlotId }, data: { isBooked: false } });
   });
   await prisma.notification.create({ data: { userId: booking.customerId, title: 'Booking rejected', body: 'Your booking was rejected', type: 'BOOKING', data: { bookingId: booking.id } } });
@@ -142,7 +142,7 @@ router.post('/:id/cancel', authRequired, requireRole('CUSTOMER'), async (req, re
   if (!booking || booking.customerId !== req.user.userId) return res.status(403).json({ error: 'Forbidden' });
   if (['COMPLETED','CANCELLED'].includes(booking.status)) return res.status(400).json({ error: 'Cannot cancel' });
   await prisma.$transaction(async (tx) => {
-    await tx.booking.update({ where: { id: req.params.id }, data: { status: 'CANCELLED' } });
+    await tx.booking.update({ where: { id: req.params.id }, data: { status: 'CANCELLED', timeSlotId: null } });
     if (booking.timeSlotId) await tx.timeSlot.update({ where: { id: booking.timeSlotId }, data: { isBooked: false } });
   });
   // notify owner
