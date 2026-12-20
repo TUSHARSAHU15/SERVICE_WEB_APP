@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Image, ActivityIndicator, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { api, apiForm, UPLOADS_BASE } from '../api';
+import { api, apiForm, fileUrl } from '../api';
 import { useAuth } from '../../App';
 import { useLang } from '../i18n';
 import { colors, greenGradient, orangeGradient } from '../theme';
@@ -120,8 +120,8 @@ export default function KycScreen({ navigation }) {
 
   const status = kyc?.status;
   const showForm = !kyc || status === 'REJECTED' || editing;
-  const docPreview = docAsset?.uri || (kyc?.docPhotoUrl ? UPLOADS_BASE + kyc.docPhotoUrl : null);
-  const selfiePreview = selfieAsset?.uri || (kyc?.selfieUrl ? UPLOADS_BASE + kyc.selfieUrl : null);
+  const docPreview = docAsset?.uri || fileUrl(kyc?.docPhotoUrl);
+  const selfiePreview = selfieAsset?.uri || fileUrl(kyc?.selfieUrl);
 
   const headerRight = (
     <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -157,8 +157,8 @@ export default function KycScreen({ navigation }) {
                 <Text style={styles.detailVal}>{t(DOC_TYPES.find(d => d.key === kyc.docType)?.labelKey || 'kycDocDetails')} · {kyc.docNumber}</Text>
               </View>
               <View style={styles.thumbRow}>
-                {kyc.docPhotoUrl ? <Image source={{ uri: UPLOADS_BASE + kyc.docPhotoUrl }} style={styles.thumb} /> : null}
-                {kyc.selfieUrl ? <Image source={{ uri: UPLOADS_BASE + kyc.selfieUrl }} style={styles.thumb} /> : null}
+                {kyc.docPhotoUrl ? <Image source={{ uri: fileUrl(kyc.docPhotoUrl) }} style={styles.thumb} /> : null}
+                {kyc.selfieUrl ? <Image source={{ uri: fileUrl(kyc.selfieUrl) }} style={styles.thumb} /> : null}
               </View>
               <OutlineButton label={t('kycRefresh')} icon="refresh" color={colors.green} onPress={load} style={{ marginTop: 12, alignSelf: 'stretch' }} />
             </View>

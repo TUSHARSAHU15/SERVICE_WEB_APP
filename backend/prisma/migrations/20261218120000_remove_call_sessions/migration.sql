@@ -1,8 +1,8 @@
 -- DropTable
-DROP TABLE "CallSession";
+DROP TABLE IF EXISTS "CallSession";
 
 -- DropEnum
-DROP TYPE "CallType";
+DROP TYPE IF EXISTS "CallType";
 
 -- DropEnum
-DROP TYPE "CallStatus";
+DROP TYPE IF EXISTS "CallStatus";

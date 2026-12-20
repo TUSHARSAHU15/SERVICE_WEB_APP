@@ -11,7 +11,8 @@ router.post('/send-otp', async (req, res) => {
   if (!phone) return res.status(400).json({ error: 'phone required' });
   const code = sendOtp(phone);
   // In development return code for testing; remove in production.
-  res.json({ message: 'OTP sent', devCode: process.env.NODE_ENV === 'development' ? code : undefined });
+  const showCode = process.env.NODE_ENV === 'development' || process.env.DEMO_OTP === 'true';
+  res.json({ message: 'OTP sent', devCode: showCode ? code : undefined });
 });
 
 // Verify OTP and login/register

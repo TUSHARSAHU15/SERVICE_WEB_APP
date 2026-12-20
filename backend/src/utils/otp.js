@@ -1,20 +1,30 @@
-const store = new Map(); // phone -> { code, expires }
+const crypto = require('crypto');
+
+// Stateless OTP: the code is derived from the phone number, a 5-minute time
+// window and the JWT secret, so it works across serverless instances.
+const WINDOW_MS = 5 * 60 * 1000;
+
+function secret() {
+  return process.env.JWT_SECRET || 'dev-otp-secret';
+}
+
+function codeFor(phone, bucket) {
+  const hash = crypto
+    .createHmac('sha256', secret())
+    .update(`${phone}:${bucket}`)
+    .digest('hex');
+  return String(parseInt(hash.slice(0, 8), 16) % 1000000).padStart(6, '0');
+}
 
 function sendOtp(phone) {
-  const code = String(Math.floor(100000 + Math.random() * 900000));
-  store.set(phone, { code, expires: Date.now() + 5 * 60 * 1000 });
-  // In dev, log the code. In prod, send via SMS gateway.
+  const code = codeFor(phone, Math.floor(Date.now() / WINDOW_MS));
   console.log(`[OTP] ${phone} -> ${code}`);
   return code;
 }
 
 function verifyOtp(phone, code) {
-  const entry = store.get(phone);
-  if (!entry) return false;
-  if (Date.now() > entry.expires) { store.delete(phone); return false; }
-  if (entry.code !== String(code)) return false;
-  store.delete(phone);
-  return true;
+  const now = Math.floor(Date.now() / WINDOW_MS);
+  return [now, now - 1].some((bucket) => codeFor(phone, bucket) === String(code));
 }
 
 module.exports = { sendOtp, verifyOtp };

@@ -1,3 +1,3 @@
-// Default API base URL for the admin panel.
-// Edit this file to point at your backend, or override via ?api= query param / localStorage.adminApiBase.
-window.API_BASE_URL = 'http://localhost:4000/api';
+// API base URL for the admin panel.
+// For local development use: http://localhost:4000/api
+window.API_BASE_URL = 'https://apna-mistri-api.vercel.app/api';

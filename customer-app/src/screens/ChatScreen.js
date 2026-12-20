@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Image, ActivityIndicator, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { api, apiForm, UPLOADS_BASE } from '../api';
+import { api, apiForm, fileUrl } from '../api';
 import { useAuth } from '../../App';
 import { useLang } from '../i18n';
 import { colors } from '../theme';
@@ -91,7 +91,7 @@ export default function ChatScreen({ route, navigation }) {
             <View style={[styles.msg, mine ? styles.mine : styles.theirs]}>
               {!mine ? <Text style={styles.sender}>{m.sender?.name || (m.sender?.role === 'OWNER' ? t('provider') : t('customer'))}</Text> : null}
               {m.type === 'PHOTO' && m.media && (
-                <Image source={{ uri: UPLOADS_BASE + m.media.url }} style={styles.photo} resizeMode="cover" />
+                <Image source={{ uri: fileUrl(m.media.url) }} style={styles.photo} resizeMode="cover" />
               )}
               {m.content ? <Text style={[styles.msgText, mine && { color: '#4A2C10' }]}>{m.content}</Text> : null}
               <Text style={styles.time}>{new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>

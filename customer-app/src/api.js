@@ -5,6 +5,12 @@ import { API_BASE as CONFIG_API_BASE, UPLOADS_BASE as CONFIG_UPLOADS_BASE } from
 export const API_BASE = CONFIG_API_BASE;
 export const UPLOADS_BASE = CONFIG_UPLOADS_BASE;
 
+// Build a full URL for a stored file. Absolute URLs are returned as-is.
+export function fileUrl(url) {
+  if (!url) return null;
+  return /^https?:/.test(url) ? url : UPLOADS_BASE + url;
+}
+
 let token = null;
 export async function loadToken() {
   token = await AsyncStorage.getItem('token');
