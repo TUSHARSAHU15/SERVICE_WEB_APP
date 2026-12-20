@@ -7,6 +7,8 @@ Multi-vendor appointment and service booking platform.
 - Admin panel: https://apna-mistri-admin.vercel.app
 - Backend API: https://apna-mistri-api.vercel.app/api
 
+Vercel projects: `apna-mistri-api` (root `backend`), `apna-mistri-admin` (root `admin-web`), and `apna-mistri-app` (root `customer-app`, web export to `dist`).
+
 Admin login: `admin@bookingapp.com` / `admin123`. The live API runs on Vercel with Neon Postgres and Vercel Blob for uploads. `DEMO_OTP=true` makes the API return the OTP as `devCode`, because no SMS gateway is connected.
  This repo contains the **backend API** (Node.js + Express + PostgreSQL), a **static admin web panel**, and a **React Native (Expo) customer/owner app**.
 
