@@ -35,7 +35,7 @@ export default function ShopDetailScreen({ route, navigation }) {
 
   async function shareShop() {
     try {
-      await Share.share({ message: `${shop?.name} on Apna Mistri` });
+      await Share.share({ message: `${shop?.name} on MR. MISTRI` });
     } catch (e) { /* share cancelled */ }
   }
 

@@ -77,7 +77,7 @@ export default function OwnerHomeScreen({ navigation }) {
         <View style={styles.topRow}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <BrandMark size={34} />
-            <Text style={styles.brandText}>Apna Mistri</Text>
+            <Text style={styles.brandText}>MR. MISTRI</Text>
           </View>
           <Avatar name={user?.name || 'Owner'} size={38} bg="#fff" color={colors.orangeDeep} />
         </View>

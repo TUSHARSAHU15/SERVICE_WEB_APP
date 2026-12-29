@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Apna Mistri - Admin Panel</title>
+<title>MR. MISTRI - Admin Panel</title>
 <link rel="icon" href="favicon.png" />
 <style>
   :root {
@@ -50,6 +50,9 @@
   .sidebar { width: 250px; background: linear-gradient(180deg,#0f172a,#1e293b); color: #fff; padding: 20px 14px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
   .sidebar .brand { font-size: 20px; font-weight: 700; padding: 8px 10px 18px; border-bottom: 1px solid rgba(255,255,255,.1); margin-bottom: 12px; }
   .sidebar .brand small { display: block; font-size: 11px; opacity: .6; font-weight: 400; }
+  .sidebar .brand { display: flex; align-items: center; gap: 10px; }
+  .sidebar .brand img { width: 46px; height: 46px; border-radius: 10px; flex: none; background: #fff; }
+  .login-logo { width: 132px; height: 132px; border-radius: 18px; display: block; margin: 0 auto 14px; }
   .nav-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; margin: 2px 0; background: transparent; color: #cbd5e1; border: none; border-radius: 8px; cursor: pointer; text-align: left; font-size: 14px; }
   .nav-item:hover { background: rgba(255,255,255,.08); color: #fff; }
   .nav-item.active { background: var(--primary); color: #fff; }
@@ -301,7 +304,8 @@ function renderLayout() {
   const app = document.getElementById('app');
   if (!token) {
     app.innerHTML = `<div class="login-wrap"><div class="login-card">
-      <h1>Apna Mistri Admin</h1>
+      <img src="logo.png" alt="MR. MISTRI" class="login-logo" />
+      <h1>MR. MISTRI Admin</h1>
       <p>Sign in to manage your service platform</p>
       <div class="field"><label>Email</label><input id="email" placeholder="admin@example.com" autocomplete="username" /></div>
       <div class="field"><label>Password</label><input id="password" type="password" placeholder="••••••••" autocomplete="current-password" /></div>
@@ -328,7 +332,7 @@ function renderLayout() {
   app.innerHTML = `
     <div class="app-shell">
       <aside class="sidebar">
-        <div class="brand">Apna Mistri<small>Admin Control Center</small></div>
+        <div class="brand"><img src="logo.png" alt="MR. MISTRI" /><div>MR. MISTRI<small>Admin Control Center</small></div></div>
         ${nav.map(([k,icon,l])=>`<button class="nav-item ${state.view===k?'active':''}" data-view="${k}" onclick="event.stopPropagation(); setView('${k}'); return false;"><i data-lucide="${icon}"></i><span>${l}</span></button>`).join('')}
         <div class="sidebar-footer"><button class="nav-item" onclick="logout()"><i data-lucide="log-out"></i><span>Logout</span></button></div>
       </aside>

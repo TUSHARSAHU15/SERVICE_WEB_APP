@@ -30,7 +30,7 @@ export default function ScreenHeader({
         {brand ? (
           <View style={styles.brandRow}>
             <BrandMark size={30} />
-            <Text style={styles.brandText}>Apna Mistri</Text>
+            <Text style={styles.brandText}>MR. MISTRI</Text>
           </View>
         ) : (
           <View style={{ flex: 1 }}>

@@ -9,7 +9,7 @@ const prisma = new PrismaClient();
 
 async function main() {
   const email = process.argv[2] || 'admin@bookingapp.com';
-  const password = process.argv[3] || `ApnaMistri-${crypto.randomBytes(9).toString('base64url')}`;
+  const password = process.argv[3] || `MrMistri-${crypto.randomBytes(9).toString('base64url')}`;
   const admin = await prisma.admin.findUnique({ where: { email } });
   if (!admin) throw new Error(`Admin not found: ${email}`);
   await prisma.admin.update({ where: { email }, data: { password: await bcrypt.hash(password, 10) } });

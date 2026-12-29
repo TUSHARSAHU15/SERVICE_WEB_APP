@@ -1,4 +1,4 @@
-# Apna Mistri
+# MR. MISTRI
 
 Multi-vendor appointment and service booking platform.
 
