@@ -5,13 +5,19 @@ const { sendOtp, verifyOtp } = require('../utils/otp');
 const { signToken } = require('../middleware/auth');
 const bcrypt = require('bcryptjs');
 
+// Demo numbers that get the OTP code in the API response (no SMS gateway).
+function demoPhones() {
+  return String(process.env.DEMO_PHONES || '').split(',').map(p => p.trim()).filter(Boolean);
+}
+
 // Send OTP
 router.post('/send-otp', async (req, res) => {
   const { phone, role } = req.body;
   if (!phone) return res.status(400).json({ error: 'phone required' });
-  const code = sendOtp(phone);
-  // In development return code for testing; remove in production.
-  const showCode = process.env.NODE_ENV === 'development' || process.env.DEMO_OTP === 'true';
+  const cleanPhone = String(phone).trim();
+  const code = sendOtp(cleanPhone);
+  // Return the code only in local development or for listed demo numbers.
+  const showCode = process.env.NODE_ENV === 'development' || demoPhones().includes(cleanPhone);
   res.json({ message: 'OTP sent', devCode: showCode ? code : undefined });
 });
 
@@ -19,13 +25,14 @@ router.post('/send-otp', async (req, res) => {
 router.post('/verify-otp', async (req, res) => {
   const { phone, code, role, name } = req.body;
   if (!phone || !code) return res.status(400).json({ error: 'phone and code required' });
-  if (!verifyOtp(phone, code)) return res.status(400).json({ error: 'Invalid or expired OTP' });
+  const cleanPhone = String(phone).trim();
+  if (!verifyOtp(cleanPhone, code)) return res.status(400).json({ error: 'Invalid or expired OTP' });
 
   const requestedRole = role === 'owner' ? 'OWNER' : 'CUSTOMER';
-  let user = await prisma.user.findUnique({ where: { phone } });
+  let user = await prisma.user.findUnique({ where: { phone: cleanPhone } });
   if (!user) {
     user = await prisma.user.create({
-      data: { phone, name: name || null, role: requestedRole },
+      data: { phone: cleanPhone, name: name || null, role: requestedRole },
     });
   } else if (user.role !== requestedRole) {
     return res.status(400).json({ error: 'This number is already registered as ' + (user.role === 'OWNER' ? 'a service provider' : 'a customer') });

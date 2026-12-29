@@ -9,7 +9,11 @@ Multi-vendor appointment and service booking platform.
 
 Vercel projects: `apna-mistri-api` (root `backend`), `apna-mistri-admin` (root `admin-web`), and `apna-mistri-app` (root `customer-app`, web export to `dist`).
 
-Admin login: `admin@bookingapp.com` / `admin123`. The live API runs on Vercel with Neon Postgres and Vercel Blob for uploads. `DEMO_OTP=true` makes the API return the OTP as `devCode`, because no SMS gateway is connected.
+Admin: `admin@bookingapp.com`. The live admin password is not stored in this repo; change it after any deployment. The live API runs on Vercel with Neon Postgres and Vercel Blob for uploads.
+
+Demo OTP: with no SMS gateway, the live API returns the OTP as `devCode` only for numbers listed in the `DEMO_PHONES` env variable: `9876543210`, `9876543211` (customers) and `9876543212`, `9876543213` (providers). Other numbers need a real SMS gateway.
+
+Demo data: run `node prisma/seed-demo.js` from `backend/` with the unpooled `DATABASE_URL` to add demo shops, services, customers, providers, bookings, payments, reviews and coupons.
  This repo contains the **backend API** (Node.js + Express + PostgreSQL), a **static admin web panel**, and a **React Native (Expo) customer/owner app**.
 
 ## Structure
@@ -42,7 +46,8 @@ Admin login: `admin@bookingapp.com` / `admin123`. The live API runs on Vercel wi
    - `DATABASE_URL` – PostgreSQL connection string, e.g. `postgresql://booking:booking123@localhost:5432/booking_app?schema=public`
    - `PORT` – API port (default `4000`)
    - `JWT_SECRET` – secret used to sign JWTs (use a long random string in production)
-   - `NODE_ENV` – `development` enables mock OTP codes in responses; use `production` otherwise
+   - `NODE_ENV` – `development` returns OTP codes in responses; use `production` otherwise
+   - `DEMO_PHONES` – comma-separated phone numbers that get the OTP as `devCode` in production (demo numbers only)
 4. Run database migrations and seed data:
    ```bash
    npx prisma migrate dev
@@ -76,7 +81,7 @@ The admin panel is a static site. Serve the `admin-web/` folder with any static 
    ```
    A default `config.js` is included. You can also override via the `?api=` query parameter or `localStorage.adminApiBase`. See `admin-web/config.example.js`.
 
-3. Sign in with the admin account configured in the backend (default: `admin@bookingapp.com` / `admin123`).
+3. Sign in with the admin account configured in the backend (local seed default: `admin@bookingapp.com` / `admin123`; change it for any public deployment).
 
 ## Customer app setup
 1. Install dependencies:

@@ -18,7 +18,7 @@ function codeFor(phone, bucket) {
 
 function sendOtp(phone) {
   const code = codeFor(phone, Math.floor(Date.now() / WINDOW_MS));
-  console.log(`[OTP] ${phone} -> ${code}`);
+  if (process.env.NODE_ENV !== 'production') console.log(`[OTP] ${phone} -> ${code}`);
   return code;
 }
 
