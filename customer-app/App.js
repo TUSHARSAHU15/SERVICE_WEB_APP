@@ -2,8 +2,8 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { LanguageProvider } from './src/i18n';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { View, Text } from 'react-native';
-import { loadToken, getToken, setToken, api } from './src/api';
+import { View, Text, Platform, useWindowDimensions } from 'react-native';
+import { loadToken, getToken, setToken, setOnAuthError, api } from './src/api';
 import { saveLocation } from './src/location';
 import { colors } from './src/theme';
 import { BrandMark, Wordmark } from './src/components/BrandLogo';
@@ -36,8 +36,11 @@ const Stack = createNativeStackNavigator();
 export default function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const { width } = useWindowDimensions();
+  const isWideWeb = Platform.OS === 'web' && width >= 768;
 
   useEffect(() => {
+    setOnAuthError(() => setUser(null));
     (async () => {
       await loadToken();
       if (getToken()) {
@@ -85,7 +88,9 @@ export default function App() {
   return (
     <LanguageProvider>
       <AuthContext.Provider value={auth}>
-        <NavigationContainer>
+        <View style={isWideWeb ? { flex: 1, backgroundColor: '#ECECE6', alignItems: 'center' } : { flex: 1 }}>
+          <View style={isWideWeb ? { flex: 1, width: '100%', maxWidth: 920, backgroundColor: colors.cream, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 24, borderLeftWidth: 1, borderRightWidth: 1, borderColor: '#E2E4DC', overflow: 'hidden' } : { flex: 1 }}>
+            <NavigationContainer>
           <Stack.Navigator
             screenOptions={{
               headerShown: false,
@@ -129,6 +134,8 @@ export default function App() {
             )}
           </Stack.Navigator>
         </NavigationContainer>
+          </View>
+        </View>
       </AuthContext.Provider>
     </LanguageProvider>
   );

@@ -12,6 +12,8 @@ export function fileUrl(url) {
 }
 
 let token = null;
+let onAuthError = null;
+export function setOnAuthError(fn) { onAuthError = fn; }
 export async function loadToken() {
   token = await AsyncStorage.getItem('token');
   return token;
@@ -31,6 +33,10 @@ export async function api(path, opts = {}) {
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
   if (!res.ok) {
+    if (token && (res.status === 401 || (res.status === 403 && data?.error === 'Account is blocked'))) {
+      setToken(null);
+      if (onAuthError) onAuthError(data?.error || 'Session expired');
+    }
     const err = new Error((data && data.error) || res.statusText);
     err.data = data;
     err.code = data && data.code;

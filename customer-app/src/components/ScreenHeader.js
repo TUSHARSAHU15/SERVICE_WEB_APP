@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { headerGradient } from '../theme';
@@ -53,7 +53,7 @@ export default function ScreenHeader({
 
 const styles = StyleSheet.create({
   wrap: {
-    paddingTop: 44,
+    paddingTop: Platform.OS === 'web' ? 16 : 44,
     paddingBottom: 14,
     paddingHorizontal: 14,
     borderBottomLeftRadius: 22,

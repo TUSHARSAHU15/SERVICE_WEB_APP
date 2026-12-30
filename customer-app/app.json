@@ -10,12 +10,14 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.mrmistri.app",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/icon.png"
       }
     },
     "web": {
+      "bundler": "metro",
       "favicon": "./assets/favicon.png"
     }
   }

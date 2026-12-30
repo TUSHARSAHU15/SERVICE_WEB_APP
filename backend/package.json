@@ -10,6 +10,7 @@
     "prisma:migrate": "prisma migrate dev",
     "postinstall": "prisma generate",
     "vercel-build": "prisma generate",
+    "setup": "prisma migrate dev && node prisma/seed.js",
     "test": "node --test"
   },
   "keywords": [],
@@ -17,7 +18,7 @@
   "license": "ISC",
   "type": "commonjs",
   "engines": {
-    "node": "22.x"
+    "node": ">=22"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

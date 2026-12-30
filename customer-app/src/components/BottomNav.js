@@ -86,7 +86,13 @@ export default function BottomNav({ navigation, active, owner = false }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: 10, paddingBottom: 8, paddingTop: 4, backgroundColor: 'transparent' },
+  wrap: {
+    paddingHorizontal: 10,
+    paddingBottom: 8,
+    paddingTop: 4,
+    backgroundColor: 'transparent',
+    ...(Platform.OS === 'web' ? { maxWidth: 540, width: '100%', alignSelf: 'center' } : {}),
+  },
   bar: {
     flexDirection: 'row',
     backgroundColor: '#fff',
