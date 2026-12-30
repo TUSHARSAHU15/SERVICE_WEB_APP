@@ -236,7 +236,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', marginBottom: 10,
     shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 5,
   },
-  logoImg: { borderRadius: 24, backgroundColor: '#fff' },
+  logoImg: { borderRadius: 24 },
   heroTitle: { fontSize: 21, fontWeight: '900', color: '#fff', marginTop: 12, textAlign: 'center' },
   heroSub: { fontSize: 12.5, color: 'rgba(255,255,255,0.92)', marginTop: 4, textAlign: 'center', fontWeight: '600' },
   card: {

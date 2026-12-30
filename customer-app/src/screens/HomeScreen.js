@@ -12,7 +12,7 @@ import { colors, headerGradient } from '../theme';
 import { loadLocation, saveLocation } from '../location';
 import { serviceIcon, toneAt } from '../icons';
 import LocationPicker from '../components/LocationPicker';
-import { Wordmark } from '../components/BrandLogo';
+import { BrandMark, Wordmark } from '../components/BrandLogo';
 import BottomNav from '../components/BottomNav';
 import { GradientButton, InfoStrip } from '../components/UI';
 import { Reveal, PressScale, Pulse } from '../components/Anim';
@@ -185,7 +185,10 @@ export default function HomeScreen({ navigation }) {
 
             <Reveal delay={90} from="zoom" style={styles.brandCenter}>
               <Pulse min={0.98} max={1.02} duration={1600}>
-                <Wordmark size={31} />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <BrandMark size={46} />
+                  <Wordmark size={31} />
+                </View>
               </Pulse>
             </Reveal>
 

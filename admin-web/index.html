@@ -53,8 +53,8 @@
   .sidebar .brand { font-size: 20px; font-weight: 700; padding: 8px 10px 18px; border-bottom: 1px solid rgba(255,255,255,.1); margin-bottom: 12px; }
   .sidebar .brand small { display: block; font-size: 11px; opacity: .6; font-weight: 400; }
   .sidebar .brand { display: flex; align-items: center; gap: 10px; }
-  .sidebar .brand img { width: 44px; height: 44px; border-radius: 11px; flex: none; background: #fff; object-fit: contain; }
-  .login-logo { width: 124px; height: 124px; border-radius: 24px; display: block; margin: 0 auto 16px; object-fit: contain; box-shadow: 0 8px 24px rgba(15,23,42,.16); }
+  .sidebar .brand img { width: 44px; height: 44px; border-radius: 11px; flex: none; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0,0,0,.35)); animation: logoPop .7s cubic-bezier(.22,1,.36,1) both; }
+  .login-logo { width: 124px; height: 124px; border-radius: 24px; display: block; margin: 0 auto 16px; object-fit: contain; filter: drop-shadow(0 10px 22px rgba(15,23,42,.22)); animation: logoPop .75s cubic-bezier(.22,1,.36,1) both, logoGlow 2.4s ease-in-out .75s infinite; }
   .nav-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; margin: 2px 0; background: transparent; color: #cbd5e1; border: none; border-radius: 8px; cursor: pointer; text-align: left; font-size: 14px; }
   .nav-item:hover { background: rgba(255,255,255,.08); color: #fff; }
   .nav-item.active { background: var(--primary); color: #fff; }
@@ -121,6 +121,8 @@
   /* Modern animations */
   @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+  @keyframes logoPop { 0% { opacity: 0; transform: scale(.55) rotate(-14deg); } 60% { opacity: 1; transform: scale(1.06) rotate(3deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
+  @keyframes logoGlow { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
   .fade-in { animation: fadeIn .35s ease both; }
   .slide-up { animation: slideUp .45s ease both; }
   .content > * { animation: fadeIn .3s ease both; }

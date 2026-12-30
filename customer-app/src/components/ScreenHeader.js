@@ -39,7 +39,12 @@ export default function ScreenHeader({
           </View>
         )}
 
-        {brand ? (right || <View style={styles.spacer} />) : right}
+        {brand ? (right || <View style={styles.spacer} />) : (
+          <View style={styles.rightRow}>
+            <BrandMark size={30} />
+            {right}
+          </View>
+        )}
       </View>
       {children}
     </LinearGradient>
@@ -65,6 +70,7 @@ const styles = StyleSheet.create({
   },
   spacer: { width: 34, height: 34 },
   brandRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  rightRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   brandText: { color: '#fff', fontSize: 20, fontWeight: '900', letterSpacing: 0.2 },
   title: { color: '#fff', fontWeight: '900' },
   subtitle: { color: 'rgba(255,255,255,0.9)', fontSize: 12, marginTop: 2 },
