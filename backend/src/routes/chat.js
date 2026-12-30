@@ -54,6 +54,13 @@ router.post('/start', authRequired, async (req, res) => {
     return res.status(403).json({ error: 'Forbidden' });
   }
 
+  // A booking chat is only allowed for the customer's own booking at this shop.
+  if (bookingId) {
+    const bk = await prisma.booking.findUnique({ where: { id: bookingId }, select: { customerId: true, shopId: true } });
+    if (!bk) return res.status(404).json({ error: 'Booking not found' });
+    if (bk.customerId !== customerId || bk.shopId !== chatShopId) return res.status(403).json({ error: 'Forbidden' });
+  }
+
   // check existing (shop chat for customers, booking chat when bookingId given)
   let chat = await prisma.chat.findFirst({ where: { customerId, shopId: chatShopId, bookingId: bookingId || null } });
   if (!chat) {

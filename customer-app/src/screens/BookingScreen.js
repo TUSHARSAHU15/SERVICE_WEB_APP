@@ -105,10 +105,12 @@ export default function BookingScreen({ route, navigation }) {
           notes: notes.trim() || undefined,
         }),
       });
-      await api('/payments', {
-        method: 'POST',
-        body: JSON.stringify({ bookingId: booking.id, method, amount: booking.totalAmount }),
-      });
+      try {
+        await api('/payments', {
+          method: 'POST',
+          body: JSON.stringify({ bookingId: booking.id, method, amount: booking.totalAmount }),
+        });
+      } catch (pe) { /* booking is created; payment method can be recorded later */ }
       showAlert(t('bookedTitle'), t('bookedMsg'), [
         { text: 'OK', onPress: () => navigation.reset({ index: 1, routes: [{ name: 'Home' }, { name: 'MyBookings' }] }) },
       ]);

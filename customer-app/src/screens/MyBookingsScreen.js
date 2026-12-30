@@ -55,7 +55,7 @@ export default function MyBookingsScreen({ navigation }) {
   async function submitReview(booking, rating) {
     try {
       await api('/reviews', { method: 'POST', body: JSON.stringify({ shopId: booking.shopId, bookingId: booking.id, rating, comment: '' }) });
-      showAlert(t('review'), t('profileUpdated'));
+      showAlert(t('review'), t('reviewThanks'));
       setReviewing(null);
       load();
     } catch (e) { showAlert('Error', e.message); }

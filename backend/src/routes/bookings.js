@@ -156,13 +156,17 @@ router.get('/owner', authRequired, requireRole('OWNER'), async (req, res) => {
   res.json(bookings);
 });
 
-// Booking details
+// Booking details (only the booking customer, the shop owner or an admin)
 router.get('/:id', authRequired, async (req, res) => {
   const booking = await prisma.booking.findUnique({
     where: { id: req.params.id },
     include: { shop: true, customer: { select: { id: true, name: true } }, mistri: { select: { id: true, name: true } }, services: { include: { service: true } }, payment: true, timeSlot: true },
   });
   if (!booking) return res.status(404).json({ error: 'Not found' });
+  const isCustomer = req.user.role === 'CUSTOMER' && booking.customerId === req.user.userId;
+  const isOwner = req.user.role === 'OWNER' && booking.shop && booking.shop.ownerId === req.user.userId;
+  const isAdmin = req.user.role === 'ADMIN';
+  if (!isCustomer && !isOwner && !isAdmin) return res.status(403).json({ error: 'Forbidden' });
   res.json(booking);
 });
 

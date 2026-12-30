@@ -51,12 +51,15 @@ router.get('/:id', async (req, res) => {
   res.json(rest);
 });
 
-// Create shop (owner)
+// Create shop (owner). Only safe fields are accepted; approval and rating are set by the platform.
 router.post('/', authRequired, requireRole('OWNER'), async (req, res) => {
-  const data = req.body;
-  const shop = await prisma.shop.create({
-    data: { ...data, ownerId: req.user.userId },
-  });
+  const b = req.body || {};
+  const name = String(b.name || '').trim();
+  if (!name) return res.status(400).json({ error: 'Shop name is required' });
+  const data = { ownerId: req.user.userId, name };
+  const allowed = ['ownerName', 'categoryId', 'address', 'phone', 'latitude', 'longitude', 'openTime', 'closeTime', 'photoUrl', 'notifBookingTemplate', 'notifReminderTemplate', 'notifCompleteTemplate'];
+  for (const k of allowed) if (Object.prototype.hasOwnProperty.call(b, k)) data[k] = b[k];
+  const shop = await prisma.shop.create({ data });
   await ensureDefaultMistri(shop);
   res.status(201).json(shop);
 });

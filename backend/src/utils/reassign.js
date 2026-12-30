@@ -54,6 +54,9 @@ async function reassignBooking(booking) {
       assigned = eligible[0];
 
       await prisma.$transaction(async (tx) => {
+        // Re-check inside the transaction so two parallel sweeps cannot move the same booking twice.
+        const fresh = await tx.booking.findUnique({ where: { id: booking.id }, select: { status: true, shopId: true, reassignAt: true } });
+        if (!fresh || fresh.status !== 'PENDING' || fresh.shopId !== currentShop.id || !fresh.reassignAt) throw new Error('Booking changed');
         if (booking.timeSlotId) {
           await tx.timeSlot.updateMany({ where: { id: booking.timeSlotId, isBooked: true }, data: { isBooked: false } });
         }
