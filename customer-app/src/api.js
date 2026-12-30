@@ -30,8 +30,23 @@ export async function api(path, opts = {}) {
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
-  if (!res.ok) throw new Error((data && data.error) || res.statusText);
+  if (!res.ok) {
+    const err = new Error((data && data.error) || res.statusText);
+    err.data = data;
+    err.code = data && data.code;
+    throw err;
+  }
   return data;
+}
+
+// Stable device id for the OTP check on a new phone.
+export async function getDeviceId() {
+  let id = await AsyncStorage.getItem('deviceId');
+  if (!id) {
+    id = 'dev-' + Math.random().toString(36).slice(2) + '-' + Date.now().toString(36);
+    await AsyncStorage.setItem('deviceId', id);
+  }
+  return id;
 }
 
 export async function apiForm(path, formData) {

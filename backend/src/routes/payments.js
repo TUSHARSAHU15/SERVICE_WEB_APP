@@ -13,7 +13,8 @@ router.post('/', authRequired, async (req, res) => {
     update: { method, status: 'PAID', transactionId, amount: amount || booking.totalAmount },
     create: { bookingId, method, status: 'PAID', transactionId, amount: amount || booking.totalAmount },
   });
-  await prisma.booking.update({ where: { id: bookingId }, data: { status: 'CONFIRMED' } });
+  // Payment is recorded here. The shop confirms the booking from its app (Accept),
+  // so the booking status is not changed by payment.
   res.json(payment);
 });
 
@@ -22,7 +23,7 @@ router.get('/earnings', authRequired, requireRole('OWNER'), async (req, res) => 
   const shops = await prisma.shop.findMany({ where: { ownerId: req.user.userId }, select: { id: true } });
   const shopIds = shops.map(s => s.id);
   const bookings = await prisma.booking.findMany({
-    where: { shopId: { in: shopIds }, status: { in: ['CONFIRMED','COMPLETED'] } },
+    where: { shopId: { in: shopIds }, status: { in: ['ACCEPTED','CONFIRMED','COMPLETED'] } },
     include: { payment: true },
   });
   const today = new Date(); today.setHours(0,0,0,0);

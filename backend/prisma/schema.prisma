@@ -57,6 +57,7 @@ model User {
   id            String    @id @default(cuid())
   phone         String    @unique
   pinHash       String?
+  deviceId      String?
   name          String?
   email         String?
   role          Role      @default(CUSTOMER)
@@ -138,6 +139,8 @@ model Shop {
   isApproved    Boolean  @default(false)
   isBlocked     Boolean  @default(false)
   temporarilyClosed Boolean @default(false)
+  planActive       Boolean @default(true)
+  smsMonthlyLimit  Int     @default(150)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -258,6 +261,9 @@ model Booking {
   mistriId    String?
   mistri      Mistri?       @relation(fields: [mistriId], references: [id])
   extendedMin Int           @default(0)
+  smsSent     Boolean       @default(false)
+  reassignAt  DateTime?
+  triedShopIds String[]     @default([])
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
@@ -337,6 +343,28 @@ model Media {
   createdAt DateTime @default(now())
 
   messages  Message[]
+}
+
+// One-time codes sent by SMS for first login, PIN reset and new phone login.
+model OtpCode {
+  id         String    @id @default(cuid())
+  phone      String
+  role       String
+  purpose    String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+// Platform settings managed from the admin panel (SMS/WhatsApp channel, API keys).
+model PlatformSetting {
+  key       String   @id
+  value     String?
+  updatedAt DateTime @updatedAt
 }
 
 model Notification {

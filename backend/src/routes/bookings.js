@@ -5,6 +5,8 @@ const { authRequired, requireRole } = require('../middleware/auth');
 const { computeCommission } = require('../utils/commission');
 const { getSlotAvailability, parseDate, dateKey, toTime, toMin, SLOT_MIN, ACTIVE_STATUSES } = require('../utils/mistri');
 const { notifyBookingCreated, notifyWorkComplete, clearReminders } = require('../utils/notify');
+const { sendBookingConfirmMessage } = require('../utils/sms');
+const { reassignStaleBookings, REASSIGN_AFTER_MS } = require('../utils/reassign');
 
 // Create booking. The slot is shop level; the server auto-assigns a free mistri.
 router.post('/', authRequired, requireRole('CUSTOMER'), async (req, res) => {
@@ -87,6 +89,8 @@ router.post('/', authRequired, requireRole('CUSTOMER'), async (req, res) => {
           status: 'PENDING',
           notes,
           couponId: coupon?.id || null,
+          reassignAt: new Date(Date.now() + REASSIGN_AFTER_MS),
+          triedShopIds: [shopId],
           discount,
           totalAmount: finalAmount,
           commission,
@@ -120,6 +124,7 @@ router.post('/', authRequired, requireRole('CUSTOMER'), async (req, res) => {
 
 // List customer bookings
 router.get('/me', authRequired, requireRole('CUSTOMER'), async (req, res) => {
+  await reassignStaleBookings();
   const bookings = await prisma.booking.findMany({
     where: { customerId: req.user.userId },
     include: { shop: true, mistri: { select: { id: true, name: true } }, services: { include: { service: true } }, payment: true, timeSlot: true },
@@ -130,6 +135,7 @@ router.get('/me', authRequired, requireRole('CUSTOMER'), async (req, res) => {
 
 // Owner bookings
 router.get('/owner', authRequired, requireRole('OWNER'), async (req, res) => {
+  await reassignStaleBookings();
   const shops = await prisma.shop.findMany({ where: { ownerId: req.user.userId }, select: { id: true } });
   const shopIds = shops.map((s) => s.id);
   const { status, date } = req.query;
@@ -160,11 +166,15 @@ router.get('/:id', authRequired, async (req, res) => {
   res.json(booking);
 });
 
-// Accept
+// Accept (shop confirms the time). Sends exactly one confirm SMS to the customer.
 router.post('/:id/accept', authRequired, requireRole('OWNER'), async (req, res) => {
-  const booking = await prisma.booking.findUnique({ where: { id: req.params.id }, include: { shop: true, mistri: true } });
+  const booking = await prisma.booking.findUnique({
+    where: { id: req.params.id },
+    include: { shop: true, mistri: true, customer: { select: { id: true, name: true, phone: true } }, services: { include: { service: true } } },
+  });
   if (!booking || booking.shop.ownerId !== req.user.userId) return res.status(403).json({ error: 'Forbidden' });
-  const updated = await prisma.booking.update({ where: { id: req.params.id }, data: { status: 'ACCEPTED' } });
+  if (['REJECTED', 'CANCELLED', 'COMPLETED'].includes(booking.status)) return res.status(400).json({ error: 'Booking is not active' });
+  const updated = await prisma.booking.update({ where: { id: req.params.id }, data: { status: 'ACCEPTED', reassignAt: null } });
   await prisma.notification.create({
     data: {
       userId: booking.customerId,
@@ -175,7 +185,12 @@ router.post('/:id/accept', authRequired, requireRole('OWNER'), async (req, res) 
       data: { bookingId: booking.id },
     },
   });
-  res.json(updated);
+  let sms = null;
+  try {
+    const serviceNames = (booking.services || []).map((x) => x.service?.name).filter(Boolean).join(', ');
+    sms = await sendBookingConfirmMessage(booking, booking.shop, booking.customer, booking.mistri, serviceNames);
+  } catch (e) { console.error('confirm sms failed', e.message); }
+  res.json({ ...updated, sms: sms ? { sent: !!sms.ok, skipped: !!sms.skipped, reason: sms.reason || null, channel: sms.channel || null } : null });
 });
 
 // Reject
@@ -183,7 +198,7 @@ router.post('/:id/reject', authRequired, requireRole('OWNER'), async (req, res) 
   const booking = await prisma.booking.findUnique({ where: { id: req.params.id }, include: { shop: true, timeSlot: true } });
   if (!booking || booking.shop.ownerId !== req.user.userId) return res.status(403).json({ error: 'Forbidden' });
   await prisma.$transaction(async (tx) => {
-    await tx.booking.update({ where: { id: req.params.id }, data: { status: 'REJECTED', timeSlotId: null } });
+    await tx.booking.update({ where: { id: req.params.id }, data: { status: 'REJECTED', timeSlotId: null, reassignAt: null } });
     if (booking.timeSlotId) await tx.timeSlot.update({ where: { id: booking.timeSlotId }, data: { isBooked: false } });
     await clearReminders(tx, booking.id);
   });
@@ -197,7 +212,7 @@ router.post('/:id/cancel', authRequired, requireRole('CUSTOMER'), async (req, re
   if (!booking || booking.customerId !== req.user.userId) return res.status(403).json({ error: 'Forbidden' });
   if (['COMPLETED', 'CANCELLED'].includes(booking.status)) return res.status(400).json({ error: 'Cannot cancel' });
   await prisma.$transaction(async (tx) => {
-    await tx.booking.update({ where: { id: req.params.id }, data: { status: 'CANCELLED', timeSlotId: null } });
+    await tx.booking.update({ where: { id: req.params.id }, data: { status: 'CANCELLED', timeSlotId: null, reassignAt: null } });
     if (booking.timeSlotId) await tx.timeSlot.update({ where: { id: booking.timeSlotId }, data: { isBooked: false } });
     await clearReminders(tx, booking.id);
   });
@@ -216,7 +231,7 @@ router.post('/:id/extend', authRequired, requireRole('OWNER'), async (req, res) 
   const addMin = 30;
   if ((booking.extendedMin || 0) + addMin > 180) return res.status(400).json({ error: 'Maximum extension reached' });
   const extendedMin = (booking.extendedMin || 0) + addMin;
-  const updated = await prisma.booking.update({ where: { id: booking.id }, data: { extendedMin } });
+  const updated = await prisma.booking.update({ where: { id: booking.id }, data: { extendedMin, reassignAt: null } });
   if (booking.timeSlotId) {
     const slot = await prisma.timeSlot.findUnique({ where: { id: booking.timeSlotId } });
     if (slot) {
@@ -240,7 +255,7 @@ router.post('/:id/complete', authRequired, requireRole('OWNER'), async (req, res
   if (['REJECTED', 'CANCELLED'].includes(booking.status)) return res.status(400).json({ error: 'Booking is not active' });
 
   const updated = await prisma.$transaction(async (tx) => {
-    const b = await tx.booking.update({ where: { id: booking.id }, data: { status: 'COMPLETED' } });
+    const b = await tx.booking.update({ where: { id: booking.id }, data: { status: 'COMPLETED', reassignAt: null } });
     if (booking.timeSlotId) {
       await tx.timeSlot.update({ where: { id: booking.timeSlotId }, data: { isBooked: false } });
     }
@@ -265,6 +280,12 @@ router.post('/:id/complete', authRequired, requireRole('OWNER'), async (req, res
   } catch (e) { console.error('notify complete failed', e.message); }
 
   res.json(updated);
+});
+
+// Run the 10-minute auto-reassign check now (used by the app and by cron).
+router.post('/sweep', authRequired, async (req, res) => {
+  const moved = await reassignStaleBookings();
+  res.json({ moved });
 });
 
 module.exports = router;

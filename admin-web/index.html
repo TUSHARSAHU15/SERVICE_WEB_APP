@@ -283,7 +283,7 @@ async function loadViewData() {
     dashboard: loadDashboard, shops: loadShops, mistris: loadMistris, users: loadUsers, bookings: loadBookings,
     payments: loadPayments, commissions: loadCommissions, coupons: loadCoupons,
     categories: loadCategories, chats: loadChats, reviews: loadReviews, kyc: loadKyc,
-    reports: loadReports, settings: async () => renderSettings(),
+    reports: loadReports, settings: loadSettings,
   };
   try { await (LOADERS[state.view] || loadDashboard)(); }
   catch (e) { c.innerHTML = `<div class="empty" style="color:var(--danger)">${e.message}</div>`; }
@@ -473,6 +473,7 @@ function renderShops() {
           ${!s.isApproved && !s.isBlocked ? `<button class="btn btn-danger btn-sm" onclick="rejectShop('${s.id}')">Reject</button>` : ''}
           <button class="btn btn-ghost btn-sm" onclick="viewShop('${s.id}')">View</button>
           <button class="btn btn-ghost btn-sm" onclick="gotoShopMistris('${s.id}')">Mistris</button>
+          <button class="btn btn-ghost btn-sm" onclick="openShopPlan('${s.id}')">Plan</button>
           <button class="btn ${s.isBlocked?'btn-success':'btn-danger'} btn-sm" onclick="blockShop('${s.id}',${!s.isBlocked})">${s.isBlocked?'Unblock':'Block'}</button>
           <button class="btn btn-danger btn-sm" onclick="deleteShop('${s.id}','${(s.name||'').replace(/'/g,'')}')">Delete</button>
         </td></tr>`))}
@@ -522,6 +523,21 @@ async function deleteShop(id,name){
   catch(e){ toast(extractErr(e),'error'); }
 }
 function gotoShopMistris(shopId){ state.filters.mistris = { shopId }; setView('mistris'); }
+function openShopPlan(id){
+  const s = (state.data.shops||[]).find(x=>x.id===id);
+  if (!s) return;
+  openModal('Shop Plan - '+s.name, `
+    <div class="field"><label>Plan (300 Rs / month, first month free)</label><select id="sp-active"><option value="true" ${s.planActive!==false?'selected':''}>Active</option><option value="false" ${s.planActive===false?'selected':''}>Inactive (no SMS)</option></select></div>
+    <div class="field"><label>SMS booking limit per month</label><input id="sp-limit" type="number" min="0" value="${s.smsMonthlyLimit ?? 150}" /></div>
+    <p style="color:var(--muted);font-size:13px;line-height:1.6">Up to this many confirmed bookings per month get 1 confirm SMS. Above the limit, bookings get the App notification only. Set 0 for no SMS.</p>
+  `, `<button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveShopPlan('${id}')">Save</button>`);
+}
+async function saveShopPlan(id){
+  const planActive = document.getElementById('sp-active').value === 'true';
+  const smsMonthlyLimit = Math.max(0, Number(document.getElementById('sp-limit').value || 0));
+  try { await api('/admin/shops/'+id,{method:'PUT',body:JSON.stringify({planActive,smsMonthlyLimit})}); closeModal(); toast('Plan saved','success'); await loadShops(); }
+  catch(e){ toast(extractErr(e),'error'); }
+}
 
 // ---------- Mistris ----------
 function extractErr(e){
@@ -1158,30 +1174,90 @@ async function renderReports() {
 }
 
 // ---------- Settings ----------
+async function loadSettings(){ state.data.settings = await api('/admin/settings'); renderSettings(); }
 function renderSettings() {
   const c = document.getElementById('content');
+  const s = state.data.settings || {};
   c.innerHTML = `
     <div class="card">
-      <h3>Platform Settings</h3>
-      <div class="kv">
-        <dt>Commission Rate</dt><dd>10% (configurable in backend)</dd>
-        <dt>API Base</dt><dd>${API}</dd>
-        <dt>Admin Account</dt><dd>Configured via backend env</dd>
-        <dt>Database</dt><dd>PostgreSQL (booking_app)</dd>
-        <dt>Login</dt><dd>Mobile number + 4-digit PIN (Forgot PIN via registered name)</dd>
-        <dt>Storage</dt><dd>Local uploads/ (cloud later)</dd>
-        <dt>Masked Calling</dt><dd>Placeholder virtual number (telephony TBD)</dd>
+      <h3>Messaging Channel</h3>
+      <p style="color:var(--muted);font-size:13px;line-height:1.6">SMS is ON now. WhatsApp code is ready, but keep it OFF until the WhatsApp API key is added and the owner says ON.</p>
+      <div class="field"><label>Active channel</label>
+        <select id="set-channel">
+          <option value="SMS" ${s.channel!=='WHATSAPP'?'selected':''}>SMS (ON)</option>
+          <option value="WHATSAPP" ${s.channel==='WHATSAPP'?'selected':''}>WhatsApp</option>
+        </select>
+      </div>
+      <div style="font-size:13px;color:${s.smsConfigured?'var(--green)':'var(--warn)'}">SMS provider: ${s.smsConfigured?'Configured':'Not configured (OTP is shown in the app until a key is added)'}</div>
+      <div style="font-size:13px;color:${s.whatsappConfigured?'var(--green)':'var(--muted)'};margin-top:4px">WhatsApp provider: ${s.whatsappConfigured?'Configured':'OFF'}</div>
+    </div>
+    <div class="card">
+      <h3>SMS Provider</h3>
+      <div class="field"><label>Provider</label>
+        <select id="set-sms-provider">
+          <option value="" ${!s.smsProvider?'selected':''}>Not set</option>
+          <option value="fast2sms" ${s.smsProvider==='fast2sms'?'selected':''}>Fast2SMS</option>
+          <option value="msg91" ${s.smsProvider==='msg91'?'selected':''}>MSG91</option>
+        </select>
+      </div>
+      <div class="field"><label>Fast2SMS API key</label><input id="set-fast2sms" type="password" autocomplete="off" placeholder="${s.hasFast2smsKey?'Saved (leave blank to keep)':'Paste API key'}" /></div>
+      <div class="field"><label>MSG91 Auth Key</label><input id="set-msg91" type="password" autocomplete="off" placeholder="${s.hasMsg91Key?'Saved (leave blank to keep)':'Paste Auth Key'}" /></div>
+      <div class="field"><label>MSG91 Sender ID</label><input id="set-msg91-sender" value="${s.msg91SenderId||''}" /></div>
+      <div class="field"><label>MSG91 Template ID</label><input id="set-msg91-template" value="${s.msg91TemplateId||''}" placeholder="Flow template ID" /></div>
+      <p style="color:var(--muted);font-size:12px;line-height:1.6">Fast2SMS uses Quick Send (message text). MSG91 Flow template needs a variable named <b>message</b>; the OTP template needs a variable named <b>otp</b>.</p>
+    </div>
+    <div class="card">
+      <h3>WhatsApp (Ready, OFF)</h3>
+      <div class="field"><label>Provider</label>
+        <select id="set-wa-provider">
+          <option value="" ${!s.whatsappProvider?'selected':''}>Not set</option>
+          <option value="aisensy" ${s.whatsappProvider==='aisensy'?'selected':''}>AiSensy</option>
+          <option value="wati" ${s.whatsappProvider==='wati'?'selected':''}>WATI</option>
+        </select>
+      </div>
+      <div class="field"><label>WhatsApp API key</label><input id="set-wa-key" type="password" autocomplete="off" placeholder="${s.hasWhatsappKey?'Saved (leave blank to keep)':'Paste API key'}" /></div>
+      <div class="field"><label>WhatsApp phone number ID</label><input id="set-wa-phone" value="${s.whatsappPhoneId||''}" /></div>
+      <div class="field"><label>AiSensy campaign name</label><input id="set-wa-campaign" value="${s.whatsappCampaign||''}" placeholder="booking_confirm" /></div>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
+        <input id="set-test-phone" placeholder="10-digit number for test SMS" maxlength="10" />
+        <button class="btn btn-ghost" onclick="sendTestSms()">Send Test SMS</button>
       </div>
     </div>
     <div class="card">
-      <h3>Notes</h3>
-      <ul style="color:var(--muted);font-size:14px;line-height:1.7">
-        <li>Mobile numbers are visible only in this admin panel.</li>
-        <li>Numbers typed in chat are masked automatically.</li>
-        <li>Double-booking prevention is enforced on the server.</li>
-        <li>Use Categories to manage service categories (Hindi + English).</li>
-      </ul>
+      <h3>Platform Info</h3>
+      <div class="kv">
+        <dt>Commission Rate</dt><dd>10% (configurable in backend)</dd>
+        <dt>API Base</dt><dd>${API}</dd>
+        <dt>Login</dt><dd>First time: SMS OTP then 4-digit PIN. Next time: PIN only. New phone or Forgot PIN: SMS OTP again.</dd>
+        <dt>Booking SMS</dt><dd>1 confirm SMS per booking, sent when the shop accepts. Reminder and Work Complete are App only.</dd>
+        <dt>Shop Plan</dt><dd>Rs 300 per month, first month free. 150 booking SMS per month; above that App notification only. Edit from Shops -> Plan.</dd>
+      </div>
     </div>`;
+}
+async function saveSettings(){
+  const body = {
+    channel: document.getElementById('set-channel').value,
+    smsProvider: document.getElementById('set-sms-provider').value,
+    msg91SenderId: document.getElementById('set-msg91-sender').value.trim(),
+    msg91TemplateId: document.getElementById('set-msg91-template').value.trim(),
+    whatsappProvider: document.getElementById('set-wa-provider').value,
+    whatsappPhoneId: document.getElementById('set-wa-phone').value.trim(),
+    whatsappCampaign: document.getElementById('set-wa-campaign').value.trim(),
+  };
+  const f2s = document.getElementById('set-fast2sms').value.trim(); if (f2s) body.fast2smsKey = f2s;
+  const m91 = document.getElementById('set-msg91').value.trim(); if (m91) body.msg91Key = m91;
+  const wa = document.getElementById('set-wa-key').value.trim(); if (wa) body.whatsappKey = wa;
+  try { await api('/admin/settings',{method:'PUT',body:JSON.stringify(body)}); toast('Settings saved','success'); await loadSettings(); }
+  catch(e){ toast(extractErr(e),'error'); }
+}
+async function sendTestSms(){
+  const phone = document.getElementById('set-test-phone').value.trim();
+  if (!/^\d{10}$/.test(phone)) { toast('Enter a valid 10-digit number','error'); return; }
+  try { await api('/auth/admin/test-sms',{method:'POST',body:JSON.stringify({phone})}); toast('Test SMS sent','success'); }
+  catch(e){ toast(extractErr(e),'error'); }
 }
 
 render();

@@ -4,6 +4,7 @@ const prisma = require('../config/prisma');
 const { authRequired, requireRole } = require('../middleware/auth');
 const bcrypt = require('bcryptjs');
 const mistriOps = require('../utils/mistriOps');
+const smsUtils = require('../utils/sms');
 const { ensureDefaultMistri, getSlotAvailability } = require('../utils/mistri');
 
 // All admin routes require ADMIN
@@ -99,7 +100,7 @@ router.post('/shops', async (req, res) => {
 // Admin: update shop details and notification templates
 router.put('/shops/:id', async (req, res) => {
   try {
-    const allowed = ['name', 'ownerName', 'categoryId', 'address', 'phone', 'latitude', 'longitude', 'openTime', 'closeTime', 'notifBookingTemplate', 'notifReminderTemplate', 'notifCompleteTemplate', 'isActive', 'isApproved', 'isBlocked', 'temporarilyClosed'];
+    const allowed = ['name', 'ownerName', 'categoryId', 'address', 'phone', 'latitude', 'longitude', 'openTime', 'closeTime', 'notifBookingTemplate', 'notifReminderTemplate', 'notifCompleteTemplate', 'isActive', 'isApproved', 'isBlocked', 'temporarilyClosed', 'planActive', 'smsMonthlyLimit'];
     const data = {};
     for (const k of allowed) if (Object.prototype.hasOwnProperty.call(req.body || {}, k)) data[k] = req.body[k];
     if (data.name != null && !String(data.name).trim()) return res.status(400).json({ error: 'Shop name is required' });
@@ -337,6 +338,63 @@ router.post('/kyc/:id/reject', async (req, res) => {
 router.get('/chats', async (req, res) => {
   const chats = await prisma.chat.findMany({ include: { customer: { select: { name: true } }, shop: { select: { name: true } }, messages: { take: 5, orderBy: { createdAt: 'desc' } } }, orderBy: { updatedAt: 'desc' }, take: 100 });
   res.json(chats);
+});
+
+// ---------- Messaging settings (SMS ON / WhatsApp ON) ----------
+router.get('/settings', async (req, res) => {
+  const cfg = await smsUtils.getConfig();
+  res.json({
+    channel: cfg.channel,
+    smsProvider: cfg.smsProvider,
+    msg91SenderId: cfg.msg91SenderId,
+    msg91TemplateId: cfg.msg91TemplateId,
+    whatsappProvider: cfg.whatsappProvider,
+    whatsappPhoneId: cfg.whatsappPhoneId,
+    whatsappCampaign: cfg.whatsappCampaign,
+    hasFast2smsKey: !!cfg.fast2smsKey,
+    hasMsg91Key: !!cfg.msg91Key,
+    hasWhatsappKey: !!cfg.whatsappKey,
+    smsConfigured: smsUtils.smsConfigured(cfg),
+    whatsappConfigured: smsUtils.whatsappConfigured(cfg),
+  });
+});
+
+router.put('/settings', async (req, res) => {
+  try {
+    const b = req.body || {};
+    const updates = {};
+    if (b.channel !== undefined) updates.messageChannel = String(b.channel).toUpperCase() === 'WHATSAPP' ? 'WHATSAPP' : 'SMS';
+    if (b.smsProvider !== undefined) {
+      const p = String(b.smsProvider).toLowerCase();
+      if (!['', 'fast2sms', 'msg91'].includes(p)) return res.status(400).json({ error: 'Invalid SMS provider' });
+      updates.smsProvider = p;
+    }
+    if (b.whatsappProvider !== undefined) {
+      const p = String(b.whatsappProvider).toLowerCase();
+      if (!['', 'aisensy', 'wati'].includes(p)) return res.status(400).json({ error: 'Invalid WhatsApp provider' });
+      updates.whatsappProvider = p;
+    }
+    for (const k of ['msg91SenderId', 'msg91TemplateId', 'whatsappPhoneId', 'whatsappCampaign']) {
+      if (b[k] !== undefined) updates[k] = String(b[k] || '').trim();
+    }
+    // API keys: a non-empty value replaces the stored key.
+    for (const k of ['fast2smsKey', 'msg91Key', 'whatsappKey']) {
+      if (typeof b[k] === 'string' && b[k].trim()) updates[k] = b[k].trim();
+    }
+    for (const [key, value] of Object.entries(updates)) {
+      await prisma.platformSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
+    }
+    const cfg = await smsUtils.getConfig();
+    res.json({
+      ok: true,
+      channel: cfg.channel,
+      smsProvider: cfg.smsProvider,
+      smsConfigured: smsUtils.smsConfigured(cfg),
+      whatsappConfigured: smsUtils.whatsappConfigured(cfg),
+    });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
 });
 
 // Admin support: get phone numbers
