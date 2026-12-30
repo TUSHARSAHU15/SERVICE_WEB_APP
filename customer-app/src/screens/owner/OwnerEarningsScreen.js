@@ -27,9 +27,11 @@ export default function OwnerEarningsScreen({ navigation }) {
     <View style={styles.container}>
       <ScreenHeader navigation={navigation} title={t('earnings')} />
       {loading ? (
-        <ActivityIndicator style={{ marginTop: 40 }} color={colors.orange} />
+        <View style={styles.loadingBox}>
+          <ActivityIndicator size="large" color={colors.orange} />
+        </View>
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
           <Reveal from="zoom" duration={500}>
           <LinearGradient colors={greenGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.heroCard}>
             <View style={styles.heroTop}>
@@ -87,6 +89,7 @@ export default function OwnerEarningsScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.cream },
+  loadingBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   heroCard: { borderRadius: 20, padding: 16, marginBottom: 12 },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   heroLabel: { color: 'rgba(255,255,255,0.9)', fontSize: 12.5, fontWeight: '800' },

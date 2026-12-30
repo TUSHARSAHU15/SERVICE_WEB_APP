@@ -131,9 +131,12 @@ export default function MyBookingsScreen({ navigation }) {
     <View style={styles.container}>
       <ScreenHeader navigation={navigation} title={t('myBookings')} />
       {loading ? (
-        <ActivityIndicator style={{ marginTop: 40 }} color={colors.orange} />
+        <View style={styles.loadingBox}>
+          <ActivityIndicator size="large" color={colors.orange} />
+        </View>
       ) : (
         <FlatList
+          style={{ flex: 1 }}
           contentContainerStyle={{ padding: 14, paddingBottom: 20 }}
           data={bookings}
           keyExtractor={b => b.id}
@@ -158,6 +161,7 @@ export default function MyBookingsScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.cream },
+  loadingBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   card: {
     backgroundColor: '#fff', borderRadius: 16, padding: 13, marginBottom: 11, borderWidth: 1,
     borderColor: colors.line, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 5, elevation: 1,

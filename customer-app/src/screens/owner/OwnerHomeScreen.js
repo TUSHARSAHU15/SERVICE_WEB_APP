@@ -87,7 +87,7 @@ export default function OwnerHomeScreen({ navigation }) {
         </View>
       </LinearGradient>
 
-      <ScrollView contentContainerStyle={{ padding: 14, marginTop: -26, paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, marginTop: -26, paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
         {loading ? <ActivityIndicator style={{ marginTop: 30 }} color={colors.orange} /> : null}
 
         {!loading && req ? (

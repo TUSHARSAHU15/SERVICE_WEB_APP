@@ -32,9 +32,12 @@ export default function ChatListScreen({ navigation }) {
     <View style={styles.container}>
       <ScreenHeader navigation={navigation} title={t('chats')} subtitle={t('numberHiddenShort')} />
       {loading ? (
-        <ActivityIndicator style={{ marginTop: 40 }} color={colors.orange} />
+        <View style={styles.loadingBox}>
+          <ActivityIndicator size="large" color={colors.orange} />
+        </View>
       ) : (
         <FlatList
+          style={{ flex: 1 }}
           contentContainerStyle={{ padding: 14, paddingBottom: 20 }}
           data={chats}
           keyExtractor={c => c.id}
@@ -77,6 +80,7 @@ export default function ChatListScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.cream },
+  loadingBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   card: {
     flexDirection: 'row', alignItems: 'center', gap: 11, backgroundColor: '#fff', padding: 13,
     borderRadius: 16, marginBottom: 10, borderWidth: 1, borderColor: colors.line,

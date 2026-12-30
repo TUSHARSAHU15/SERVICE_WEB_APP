@@ -68,7 +68,7 @@ export default function ProfileScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <ScreenHeader navigation={navigation} title={t('profileTitle')} />
-      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
         <Reveal from="zoom" duration={460} style={styles.heroCard}>
           <Pulse min={0.98} max={1.02} duration={1500}>
             <Avatar name={name || phone || 'U'} size={62} bg={colors.orange} />

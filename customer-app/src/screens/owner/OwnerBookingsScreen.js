@@ -69,9 +69,12 @@ export default function OwnerBookingsScreen({ route, navigation }) {
       </View>
 
       {loading ? (
-        <ActivityIndicator style={{ marginTop: 40 }} color={colors.orange} />
+        <View style={styles.loadingBox}>
+          <ActivityIndicator size="large" color={colors.orange} />
+        </View>
       ) : (
         <FlatList
+          style={{ flex: 1 }}
           contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20 }}
           data={bookings}
           keyExtractor={b => b.id}
@@ -152,6 +155,7 @@ export default function OwnerBookingsScreen({ route, navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.cream },
+  loadingBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   filterWrap: { backgroundColor: 'transparent' },
   chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.line },
   chipActive: { backgroundColor: colors.orange, borderColor: colors.orange },
