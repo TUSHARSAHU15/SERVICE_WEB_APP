@@ -106,6 +106,14 @@ export default function OwnerBookingsScreen({ route, navigation }) {
                   </View>
                 ) : null}
 
+                <View style={styles.whenRow}>
+                  <Ionicons name="person-outline" size={13} color={colors.muted} />
+                  <Text style={styles.whenText}>
+                    {b.mistri?.name ? t('assignedMistri', { name: b.mistri.name }) : t('notAssigned')}
+                    {b.extendedMin ? ` · ${t('extraTime', { min: b.extendedMin })}` : ''}
+                  </Text>
+                </View>
+
                 <View style={styles.amountRow}>
                   <Text style={styles.amount}>₹{b.totalAmount}</Text>
                   {b.payment?.method ? <View style={styles.payPill}><Text style={styles.payPillText}>{b.payment.method}</Text></View> : null}
@@ -125,10 +133,18 @@ export default function OwnerBookingsScreen({ route, navigation }) {
                     </>
                   ) : null}
                   {['ACCEPTED', 'CONFIRMED'].includes(b.status) ? (
-                    <TouchableOpacity style={[styles.actBtn, { backgroundColor: colors.orange, borderColor: colors.orange }]} onPress={() => act(b.id, 'complete')}>
-                      <Ionicons name="checkmark-done" size={15} color="#fff" />
-                      <Text style={styles.actText}>{t('complete')}</Text>
-                    </TouchableOpacity>
+                    <>
+                      <TouchableOpacity style={[styles.actBtn, { backgroundColor: colors.orange, borderColor: colors.orange }]} onPress={() => act(b.id, 'complete')}>
+                        <Ionicons name="checkmark-done" size={15} color="#fff" />
+                        <Text style={styles.actText}>{t('workComplete')}</Text>
+                      </TouchableOpacity>
+                      {(b.extendedMin || 0) < 180 ? (
+                        <TouchableOpacity style={[styles.actBtn, { backgroundColor: '#FFF7EE', borderColor: '#F0C994' }]} onPress={() => act(b.id, 'extend')}>
+                          <Ionicons name="time-outline" size={14} color={colors.orangeDeep} />
+                          <Text style={[styles.actText, { color: colors.orangeDeep }]}>{t('extendTime')}</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </>
                   ) : null}
                   <TouchableOpacity style={[styles.actBtn, { backgroundColor: '#fff', borderColor: colors.green }]} onPress={() => startChat(b)}>
                     <Ionicons name="chatbubble-ellipses-outline" size={14} color={colors.green} />

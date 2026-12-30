@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const prisma = require('../config/prisma');
 const { authRequired, requireRole } = require('../middleware/auth');
+const { ensureDefaultMistri } = require('../utils/mistri');
 
 function haversine(lat1, lon1, lat2, lon2) {
   const R = 6371;
@@ -56,14 +57,19 @@ router.post('/', authRequired, requireRole('OWNER'), async (req, res) => {
   const shop = await prisma.shop.create({
     data: { ...data, ownerId: req.user.userId },
   });
+  await ensureDefaultMistri(shop);
   res.status(201).json(shop);
 });
 
-// Update shop (owner)
+// Update shop (owner) - includes notification templates
 router.put('/:id', authRequired, requireRole('OWNER'), async (req, res) => {
   const shop = await prisma.shop.findUnique({ where: { id: req.params.id } });
   if (!shop || shop.ownerId !== req.user.userId) return res.status(403).json({ error: 'Forbidden' });
-  const updated = await prisma.shop.update({ where: { id: req.params.id }, data: req.body });
+  const allowed = ['name', 'ownerName', 'categoryId', 'address', 'phone', 'latitude', 'longitude', 'openTime', 'closeTime', 'photoUrl', 'notifBookingTemplate', 'notifReminderTemplate', 'notifCompleteTemplate'];
+  const data = {};
+  for (const k of allowed) if (Object.prototype.hasOwnProperty.call(req.body || {}, k)) data[k] = req.body[k];
+  if (data.name != null && !String(data.name).trim()) return res.status(400).json({ error: 'Shop name is required' });
+  const updated = await prisma.shop.update({ where: { id: req.params.id }, data });
   res.json(updated);
 });
 

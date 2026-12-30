@@ -14,6 +14,7 @@ app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 // routes
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/shops', require('./routes/shops'));
+app.use('/api/mistris', require('./routes/mistris'));
 app.use('/api/services', require('./routes/services'));
 app.use('/api/slots', require('./routes/slots'));
 app.use('/api/bookings', require('./routes/bookings'));

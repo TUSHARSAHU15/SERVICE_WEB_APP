@@ -3,6 +3,8 @@ const router = express.Router();
 const prisma = require('../config/prisma');
 const { authRequired, requireRole } = require('../middleware/auth');
 const bcrypt = require('bcryptjs');
+const mistriOps = require('../utils/mistriOps');
+const { ensureDefaultMistri, getSlotAvailability } = require('../utils/mistri');
 
 // All admin routes require ADMIN
 router.use(authRequired, requireRole('ADMIN'));
@@ -10,7 +12,7 @@ router.use(authRequired, requireRole('ADMIN'));
 // Dashboard
 router.get('/dashboard', async (req, res) => {
   const today = new Date(); today.setHours(0,0,0,0);
-  const [shops, customers, owners, bookings, commissions, payments, pendingShops, blockedShops, blockedUsers, pendingBookings, confirmedBookings, completedBookings, todayBookings, ratingAgg] = await Promise.all([
+  const [shops, customers, owners, bookings, commissions, payments, pendingShops, blockedShops, blockedUsers, pendingBookings, confirmedBookings, completedBookings, todayBookings, ratingAgg, mistris, blockedMistris] = await Promise.all([
     prisma.shop.count(),
     prisma.user.count({ where: { role: 'CUSTOMER' } }),
     prisma.user.count({ where: { role: 'OWNER' } }),
@@ -25,6 +27,8 @@ router.get('/dashboard', async (req, res) => {
     prisma.booking.count({ where: { status: 'COMPLETED' } }),
     prisma.booking.count({ where: { createdAt: { gte: today } } }),
     prisma.shop.aggregate({ _avg: { rating: true } }),
+    prisma.mistri.count({ where: { isActive: true } }),
+    prisma.mistri.count({ where: { isActive: true, isBlocked: true } }),
   ]);
   res.json({
     totalShops: shops,
@@ -41,13 +45,91 @@ router.get('/dashboard', async (req, res) => {
     completedBookings,
     todayBookings,
     avgRating: ratingAgg._avg.rating || 0,
+    totalMistris: mistris,
+    blockedMistris,
   });
 });
 
 // Shops
 router.get('/shops', async (req, res) => {
-  const shops = await prisma.shop.findMany({ include: { owner: { select: { name: true, phone: true } }, category: true } });
+  const shops = await prisma.shop.findMany({
+    include: {
+      owner: { select: { name: true, phone: true } },
+      category: true,
+      mistris: { select: { id: true, name: true, isActive: true, isBlocked: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+  });
   res.json(shops);
+});
+
+// Admin: add a shop for an owner account
+router.post('/shops', async (req, res) => {
+  try {
+    const b = req.body || {};
+    const name = String(b.name || '').trim();
+    const ownerId = String(b.ownerId || '').trim();
+    if (!name) return res.status(400).json({ error: 'Shop name is required' });
+    if (!ownerId) return res.status(400).json({ error: 'Owner is required' });
+    const owner = await prisma.user.findUnique({ where: { id: ownerId } });
+    if (!owner || owner.role !== 'OWNER') return res.status(400).json({ error: 'Owner not found' });
+    const shop = await prisma.shop.create({
+      data: {
+        ownerId,
+        name,
+        ownerName: b.ownerName || owner.name || null,
+        categoryId: b.categoryId || null,
+        address: b.address || null,
+        phone: b.phone || owner.phone || null,
+        latitude: b.latitude != null && b.latitude !== '' ? Number(b.latitude) : null,
+        longitude: b.longitude != null && b.longitude !== '' ? Number(b.longitude) : null,
+        openTime: b.openTime || '10:00',
+        closeTime: b.closeTime || '19:00',
+        isApproved: true,
+        isActive: true,
+      },
+    });
+    await ensureDefaultMistri(shop);
+    res.status(201).json(shop);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+// Admin: update shop details and notification templates
+router.put('/shops/:id', async (req, res) => {
+  try {
+    const allowed = ['name', 'ownerName', 'categoryId', 'address', 'phone', 'latitude', 'longitude', 'openTime', 'closeTime', 'notifBookingTemplate', 'notifReminderTemplate', 'notifCompleteTemplate', 'isActive', 'isApproved', 'isBlocked', 'temporarilyClosed'];
+    const data = {};
+    for (const k of allowed) if (Object.prototype.hasOwnProperty.call(req.body || {}, k)) data[k] = req.body[k];
+    if (data.name != null && !String(data.name).trim()) return res.status(400).json({ error: 'Shop name is required' });
+    const shop = await prisma.shop.update({ where: { id: req.params.id }, data });
+    res.json(shop);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+// Admin: remove a shop with its bookings, chats, reviews, services and mistris
+router.delete('/shops/:id', async (req, res) => {
+  try {
+    const shop = await prisma.shop.findUnique({ where: { id: req.params.id } });
+    if (!shop) return res.status(404).json({ error: 'Shop not found' });
+    await prisma.$transaction(async (tx) => {
+      const chats = await tx.chat.findMany({ where: { shopId: shop.id }, select: { id: true } });
+      const chatIds = chats.map((c) => c.id);
+      if (chatIds.length) {
+        await tx.message.deleteMany({ where: { chatId: { in: chatIds } } });
+        await tx.chat.deleteMany({ where: { id: { in: chatIds } } });
+      }
+      await tx.booking.deleteMany({ where: { shopId: shop.id } });
+      await tx.review.deleteMany({ where: { shopId: shop.id } });
+      await tx.shop.delete({ where: { id: shop.id } });
+    });
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
 });
 router.post('/shops/:id/approve', async (req, res) => {
   const shop = await prisma.shop.update({ where: { id: req.params.id }, data: { isApproved: true } });
@@ -85,8 +167,98 @@ router.get('/commissions', async (req, res) => {
 
 // Bookings list
 router.get('/bookings', async (req, res) => {
-  const bookings = await prisma.booking.findMany({ include: { customer: { select: { name: true, phone: true } }, shop: true }, orderBy: { createdAt: 'desc' }, take: 200 });
+  const bookings = await prisma.booking.findMany({
+    include: {
+      customer: { select: { name: true, phone: true } },
+      shop: { select: { id: true, name: true } },
+      mistri: { select: { id: true, name: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 300,
+  });
   res.json(bookings);
+});
+
+// ---------- Mistris (admin full control) ----------
+router.get('/mistris', async (req, res) => {
+  const where = req.query.shopId ? { shopId: req.query.shopId } : {};
+  const mistris = await prisma.mistri.findMany({
+    where,
+    include: {
+      shop: { select: { id: true, name: true, address: true, owner: { select: { name: true, phone: true } } } },
+      holidays: { orderBy: { date: 'asc' } },
+      _count: { select: { bookings: true } },
+    },
+    orderBy: [{ shopId: 'asc' }, { createdAt: 'asc' }],
+  });
+  res.json(mistris);
+});
+
+router.post('/shops/:shopId/mistris', async (req, res) => {
+  try {
+    const mistri = await mistriOps.createMistri(req.params.shopId, req.body);
+    res.status(201).json(mistri);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+router.put('/mistris/:id', async (req, res) => {
+  try {
+    const mistri = await mistriOps.updateMistri(req.params.id, req.body);
+    res.json(mistri);
+  } catch (e) {
+    res.status(e.status || 400).json({ error: e.message });
+  }
+});
+
+router.delete('/mistris/:id', async (req, res) => {
+  try {
+    await mistriOps.removeMistri(req.params.id);
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(e.status || 400).json({ error: e.message });
+  }
+});
+
+router.post('/mistris/:id/block', async (req, res) => {
+  try {
+    const mistri = await mistriOps.updateMistri(req.params.id, { isBlocked: !!req.body.blocked });
+    res.json(mistri);
+  } catch (e) {
+    res.status(e.status || 400).json({ error: e.message });
+  }
+});
+
+router.post('/mistris/:id/holiday', async (req, res) => {
+  try {
+    const holiday = await mistriOps.addHoliday(req.params.id, req.body.date, req.body.reason);
+    res.status(201).json(holiday);
+  } catch (e) {
+    res.status(e.status || 400).json({ error: e.message });
+  }
+});
+
+router.delete('/mistris/:id/holiday', async (req, res) => {
+  try {
+    await mistriOps.deleteHoliday(req.params.id, req.query.date);
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(e.status || 400).json({ error: e.message });
+  }
+});
+
+// Preview shop level slots for a date (free count per time)
+router.get('/shops/:shopId/slots', async (req, res) => {
+  try {
+    const shop = await prisma.shop.findUnique({ where: { id: req.params.shopId } });
+    if (!shop) return res.status(404).json({ error: 'Shop not found' });
+    if (!req.query.date || !/^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date))) return res.status(400).json({ error: 'Invalid date' });
+    const avail = await getSlotAvailability(shop, req.query.date);
+    res.json(avail.slots);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
 });
 
 // Coupons

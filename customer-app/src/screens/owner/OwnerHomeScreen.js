@@ -9,6 +9,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { colors, headerGradient, orangeGradient } from '../../theme';
 import { useAuth } from '../../../App';
 import { BrandMark } from '../../components/BrandLogo';
+import NotificationBell from '../../components/NotificationBell';
 import BottomNav from '../../components/BottomNav';
 import { Avatar, GradientButton, OutlineButton, StatusPill } from '../../components/UI';
 import { Reveal, PressScale, Pulse } from '../../components/Anim';
@@ -79,7 +80,10 @@ export default function OwnerHomeScreen({ navigation }) {
             <BrandMark size={34} />
             <Text style={styles.brandText}>MR. MISTRI</Text>
           </View>
-          <Avatar name={user?.name || 'Owner'} size={38} bg="#fff" color={colors.orangeDeep} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <NotificationBell navigation={navigation} light />
+            <Avatar name={user?.name || 'Owner'} size={38} bg="#fff" color={colors.orangeDeep} />
+          </View>
         </View>
         <Text style={styles.topTitle}>{t('dashboard')}</Text>
         <View style={styles.verifiedRow}>

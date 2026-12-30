@@ -85,13 +85,19 @@ export default function OwnerShopsScreen({ navigation }) {
                 <Ionicons name="construct-outline" size={14} color={colors.orangeDeep} />
                 <Text style={[styles.btnText, { color: colors.orangeDeep }]}>{t('services')}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.btn, { backgroundColor: colors.greenSoft }]} onPress={() => navigation.navigate('OwnerSlots', { shopId: shop.id, shopName: shop.name })}>
-                <Ionicons name="time-outline" size={14} color={colors.greenDeep} />
-                <Text style={[styles.btnText, { color: colors.greenDeep }]}>{t('slots')}</Text>
+              <TouchableOpacity style={[styles.btn, { backgroundColor: colors.greenSoft }]} onPress={() => navigation.navigate('OwnerMistris', { shopId: shop.id, shopName: shop.name })}>
+                <Ionicons name="people-outline" size={14} color={colors.greenDeep} />
+                <Text style={[styles.btnText, { color: colors.greenDeep }]}>{t('mistris')}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.btn, { backgroundColor: colors.greenSoft }]} onPress={() => navigation.navigate('OwnerBookings', { shopId: shop.id })}>
                 <Ionicons name="calendar-outline" size={14} color="#1F6EA0" />
                 <Text style={[styles.btnText, { color: '#1F6EA0' }]}>{t('bookings')}</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={[styles.row, { marginTop: 7 }]}>
+              <TouchableOpacity style={[styles.btn, { backgroundColor: '#FFF1D2' }]} onPress={() => navigation.navigate('OwnerNotify', { shopId: shop.id, shopName: shop.name })}>
+                <Ionicons name="notifications-outline" size={14} color="#C98A10" />
+                <Text style={[styles.btnText, { color: '#C98A10' }]}>{t('templates')}</Text>
               </TouchableOpacity>
             </View>
           </View>

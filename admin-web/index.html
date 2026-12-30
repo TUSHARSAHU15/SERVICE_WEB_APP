@@ -261,7 +261,7 @@ function pagination(viewName, total, pageSize=12) {
 }
 function setPage(v,p){ state.page[v]=p; renderCurrent(); }
 const RENDERERS = {
-  dashboard: renderDashboard, shops: renderShops, users: renderUsers, bookings: renderBookings,
+  dashboard: renderDashboard, shops: renderShops, mistris: renderMistris, users: renderUsers, bookings: renderBookings,
   payments: renderPayments, commissions: renderCommissions, coupons: renderCoupons,
   categories: renderCategories, chats: renderChats, reviews: renderReviews, kyc: renderKyc,
   reports: renderReports, settings: renderSettings,
@@ -280,7 +280,7 @@ async function loadViewData() {
   const c = document.getElementById('content');
   setLoading(c);
   const LOADERS = {
-    dashboard: loadDashboard, shops: loadShops, users: loadUsers, bookings: loadBookings,
+    dashboard: loadDashboard, shops: loadShops, mistris: loadMistris, users: loadUsers, bookings: loadBookings,
     payments: loadPayments, commissions: loadCommissions, coupons: loadCoupons,
     categories: loadCategories, chats: loadChats, reviews: loadReviews, kyc: loadKyc,
     reports: loadReports, settings: async () => renderSettings(),
@@ -321,6 +321,7 @@ function renderLayout() {
   const nav = [
     ['dashboard','layout-dashboard','Dashboard'],
     ['shops','store','Shops'],
+    ['mistris','wrench','Mistris'],
     ['users','users','Users'],
     ['kyc','id-card','KYC Requests'],
     ['bookings','calendar','Bookings'],
@@ -361,7 +362,7 @@ function setView(v){
   document.querySelectorAll('.nav-item[data-view]').forEach(b => {
     b.classList.toggle('active', b.getAttribute('data-view') === v);
   });
-  const nav = [['dashboard','Dashboard'],['shops','Shops'],['users','Users'],['kyc','KYC Requests'],['bookings','Bookings'],['payments','Payments'],['commissions','Commissions'],['coupons','Offers / Coupons'],['categories','Categories'],['chats','Chats'],['reviews','Reviews'],['reports','Reports'],['settings','Settings']];
+  const nav = [['dashboard','Dashboard'],['shops','Shops'],['mistris','Mistris'],['users','Users'],['kyc','KYC Requests'],['bookings','Bookings'],['payments','Payments'],['commissions','Commissions'],['coupons','Offers / Coupons'],['categories','Categories'],['chats','Chats'],['reviews','Reviews'],['reports','Reports'],['settings','Settings']];
   const item = nav.find(n=>n[0]===v);
   const titleEl = document.getElementById('page-title');
   if (titleEl && item) titleEl.textContent = item[1];
@@ -404,6 +405,7 @@ function renderDashboard() {
       <div class="stat-card gradient"><div class="label">Total Shops</div><div class="value">${d.totalShops}</div><div class="sub">${d.pendingShops} pending approval</div></div>
       <div class="stat-card"><div class="label">Customers</div><div class="value">${d.totalCustomers}</div></div>
       <div class="stat-card"><div class="label">Shop Owners</div><div class="value">${d.totalOwners}</div></div>
+      <div class="stat-card"><div class="label">Mistris</div><div class="value">${d.totalMistris||0}</div><div class="sub">${d.blockedMistris||0} blocked</div></div>
       <div class="stat-card green"><div class="label">Total Bookings</div><div class="value">${d.totalBookings}</div><div class="sub">${d.pendingBookings} pending</div></div>
       <div class="stat-card"><div class="label">Today's Bookings</div><div class="value">${d.todayBookings}</div></div>
       <div class="stat-card"><div class="label">Revenue</div><div class="value">${money(d.totalRevenue)}</div></div>
@@ -455,12 +457,14 @@ function renderShops() {
           <option value="approved" ${f.status==='approved'?'selected':''}>Approved</option>
           <option value="blocked" ${f.status==='blocked'?'selected':''}>Blocked</option>
         </select>
-        <span style="margin-left:auto;color:var(--muted);font-size:13px">${shops.length} shops</span>
+        <button class="btn btn-primary btn-sm" style="margin-left:auto" onclick="openAddShop()">+ Add Shop</button>
+        <span style="color:var(--muted);font-size:13px">${shops.length} shops</span>
       </div>
-      ${table(['Name','Category','Owner','Phone','Rating','Status','Actions'], pageItems.map(s=>`<tr>
+      ${table(['Name','Category','Owner','Mistris','Phone','Rating','Status','Actions'], pageItems.map(s=>`<tr>
         <td>${s.name}</td>
         <td>${s.category?.name||'-'}</td>
         <td>${s.owner?.name||'-'}</td>
+        <td>${(s.mistris||[]).filter(m=>m.isActive).length}</td>
         <td>${s.phone||'-'}</td>
         <td>${Number(s.rating||0).toFixed(1)} (${s.reviewCount||0})</td>
         <td>${s.isBlocked?badgeStatus('REJECTED'):s.isApproved?badgeStatus('CONFIRMED'):badgeStatus('PENDING')}</td>
@@ -468,7 +472,9 @@ function renderShops() {
           ${!s.isApproved && !s.isBlocked ? `<button class="btn btn-success btn-sm" onclick="approveShop('${s.id}')">Approve</button>` : ''}
           ${!s.isApproved && !s.isBlocked ? `<button class="btn btn-danger btn-sm" onclick="rejectShop('${s.id}')">Reject</button>` : ''}
           <button class="btn btn-ghost btn-sm" onclick="viewShop('${s.id}')">View</button>
+          <button class="btn btn-ghost btn-sm" onclick="gotoShopMistris('${s.id}')">Mistris</button>
           <button class="btn ${s.isBlocked?'btn-success':'btn-danger'} btn-sm" onclick="blockShop('${s.id}',${!s.isBlocked})">${s.isBlocked?'Unblock':'Block'}</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteShop('${s.id}','${(s.name||'').replace(/'/g,'')}')">Delete</button>
         </td></tr>`))}
       ${pagination('shops', shops.length)}
     </div>`;
@@ -478,6 +484,152 @@ function setFilter(view,k,v){ if(!state.filters[view]) state.filters[view]={}; s
 async function approveShop(id){ try{ await api('/admin/shops/'+id+'/approve',{method:'POST'}); toast('Shop approved','success'); await loadShops(); if(state.view==='dashboard') await loadDashboard(); }catch(e){toast(e.message,'error');} }
 async function rejectShop(id){ if(!confirm('Reject and block this shop?')) return; try{ await api('/admin/shops/'+id+'/reject',{method:'POST'}); toast('Shop rejected','success'); await loadShops(); }catch(e){toast(e.message,'error');} }
 async function blockShop(id,val){ try{ await api('/admin/shops/'+id+'/block',{method:'POST',body:JSON.stringify({blocked:val})}); toast(val?'Shop blocked':'Shop unblocked','success'); await loadShops(); }catch(e){toast(e.message,'error');} }
+async function openAddShop(){
+  let owners=[], cats=[];
+  try { [owners, cats] = await Promise.all([api('/admin/users?role=OWNER'), api('/admin/categories')]); } catch(e){}
+  if (!owners.length) { toast('Create an owner account first (Users -> provider signup in the app)','error'); return; }
+  openModal('Add Shop', `
+    <div class="field"><label>Shop name</label><input id="ns-name" /></div>
+    <div class="field"><label>Owner</label><select id="ns-owner">${owners.map(o=>`<option value="${o.id}">${o.name||'-'} (${o.phone})</option>`).join('')}</select></div>
+    <div class="field"><label>Category</label><select id="ns-cat"><option value="">-</option>${cats.map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select></div>
+    <div class="field"><label>Address</label><input id="ns-address" /></div>
+    <div class="field"><label>Phone</label><input id="ns-phone" /></div>
+    <div class="field"><label>Open time (HH:MM)</label><input id="ns-open" value="10:00" /></div>
+    <div class="field"><label>Close time (HH:MM)</label><input id="ns-close" value="19:00" /></div>
+    <div class="field"><label>Latitude</label><input id="ns-lat" /></div>
+    <div class="field"><label>Longitude</label><input id="ns-lng" /></div>
+  `, `<button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveShop()">Create Shop</button>`);
+}
+async function saveShop(){
+  const body = {
+    name: document.getElementById('ns-name').value.trim(),
+    ownerId: document.getElementById('ns-owner').value,
+    categoryId: document.getElementById('ns-cat').value || null,
+    address: document.getElementById('ns-address').value.trim() || null,
+    phone: document.getElementById('ns-phone').value.trim() || null,
+    openTime: document.getElementById('ns-open').value.trim() || '10:00',
+    closeTime: document.getElementById('ns-close').value.trim() || '19:00',
+    latitude: document.getElementById('ns-lat').value.trim() || null,
+    longitude: document.getElementById('ns-lng').value.trim() || null,
+  };
+  if (!body.name) { toast('Shop name is required','error'); return; }
+  try { await api('/admin/shops',{method:'POST',body:JSON.stringify(body)}); closeModal(); toast('Shop created','success'); await loadShops(); }
+  catch(e){ toast(extractErr(e),'error'); }
+}
+async function deleteShop(id,name){
+  if (!confirm('Delete shop "'+(name||'')+'" with all its bookings, chats, reviews, services and mistris?')) return;
+  try { await api('/admin/shops/'+id,{method:'DELETE'}); toast('Shop deleted','success'); await loadShops(); }
+  catch(e){ toast(extractErr(e),'error'); }
+}
+function gotoShopMistris(shopId){ state.filters.mistris = { shopId }; setView('mistris'); }
+
+// ---------- Mistris ----------
+function extractErr(e){
+  const msg = (e && e.message) || 'Error';
+  try { const j = JSON.parse(msg); if (j && j.error) return j.error; } catch(_){}
+  return msg;
+}
+async function loadMistris(){ state.data.mistris = await api('/admin/mistris'); if (!state.data.shops) { try { state.data.shops = await api('/admin/shops'); } catch(e){} } renderMistris(); }
+function renderMistris(){
+  const c = document.getElementById('content');
+  const f = state.filters.mistris || {};
+  const shops = state.data.shops || [];
+  let list = state.data.mistris || [];
+  if (f.shopId) list = list.filter(m=>m.shopId===f.shopId);
+  if (f.q) list = list.filter(m=> (m.name||'').toLowerCase().includes(f.q.toLowerCase()) || (m.phone||'').includes(f.q) || (m.shop?.name||'').toLowerCase().includes(f.q.toLowerCase()));
+  const pageItems = paged(list,'mistris');
+  c.innerHTML = `
+    <div class="card">
+      <div class="toolbar">
+        <input placeholder="Search mistri / shop / phone" value="${f.q||''}" oninput="setFilter('mistris','q',this.value);renderMistris()" />
+        <select onchange="setFilter('mistris','shopId',this.value);renderMistris()">
+          <option value="">All Shops</option>
+          ${shops.map(s=>`<option value="${s.id}" ${f.shopId===s.id?'selected':''}>${s.name}</option>`).join('')}
+        </select>
+        <button class="btn btn-primary btn-sm" style="margin-left:auto" onclick="openMistriModal()">+ Add Mistri</button>
+        <span style="color:var(--muted);font-size:13px">${list.length} mistris</span>
+      </div>
+      ${table(['Shop','Name','Phone','Work Time','Break','Buffer','Holidays','Bookings','Status','Actions'], pageItems.map(m=>`<tr>
+        <td>${m.shop?.name||'-'}</td>
+        <td>${m.name}</td>
+        <td>${m.phone||'-'}</td>
+        <td>${m.startTime} - ${m.endTime}</td>
+        <td>${m.breakStart&&m.breakEnd ? m.breakStart+' - '+m.breakEnd : '-'}</td>
+        <td>${m.bufferMin ?? 30} min</td>
+        <td>${(m.holidays||[]).length ? (m.holidays||[]).map(h=>String(h.date).slice(0,10)).join(', ') : '-'}</td>
+        <td>${m._count?.bookings ?? 0}</td>
+        <td>${!m.isActive ? badgeStatus('REJECTED') : m.isBlocked ? badgeStatus('REJECTED') : badgeStatus('CONFIRMED')}</td>
+        <td>
+          <button class="btn btn-ghost btn-sm" onclick="openMistriModal('${m.id}')">Edit</button>
+          <button class="btn btn-ghost btn-sm" onclick="openHolidayModal('${m.id}')">Holidays</button>
+          <button class="btn ${m.isBlocked?'btn-success':'btn-danger'} btn-sm" onclick="blockMistri('${m.id}',${!m.isBlocked})">${m.isBlocked?'Unblock':'Block'}</button>
+          <button class="btn btn-danger btn-sm" onclick="removeMistri('${m.id}','${(m.name||'').replace(/'/g,'')}')">Remove</button>
+        </td></tr>`))}
+      ${pagination('mistris', list.length)}
+    </div>`;
+}
+function openMistriModal(id){
+  const m = id ? (state.data.mistris||[]).find(x=>x.id===id) : null;
+  const shops = state.data.shops || [];
+  if (!shops.length) { toast('No shops available','error'); return; }
+  openModal(m ? 'Edit Mistri' : 'Add Mistri', `
+    <div class="field"><label>Shop</label>${m ? `<input value="${m.shop?.name||''}" disabled />` : `<select id="nm-shop">${shops.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select>`}</div>
+    <div class="field"><label>Name</label><input id="nm-name" value="${m?m.name:''}" /></div>
+    <div class="field"><label>Phone (optional)</label><input id="nm-phone" value="${m&&m.phone?m.phone:''}" /></div>
+    <div class="field"><label>Work start (HH:MM)</label><input id="nm-start" value="${m?m.startTime:'10:00'}" /></div>
+    <div class="field"><label>Work end (HH:MM)</label><input id="nm-end" value="${m?m.endTime:'19:00'}" /></div>
+    <div class="field"><label>Break start (optional)</label><input id="nm-bstart" value="${m&&m.breakStart?m.breakStart:''}" placeholder="14:00" /></div>
+    <div class="field"><label>Break end (optional)</label><input id="nm-bend" value="${m&&m.breakEnd?m.breakEnd:''}" placeholder="14:30" /></div>
+    <div class="field"><label>Buffer after work (minutes)</label><input id="nm-buffer" type="number" value="${m?(m.bufferMin??30):30}" /></div>
+  `, `<button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveMistri('${m?m.id:''}')">Save</button>`);
+}
+async function saveMistri(id){
+  const body = {
+    name: document.getElementById('nm-name').value.trim(),
+    phone: document.getElementById('nm-phone').value.trim() || null,
+    startTime: document.getElementById('nm-start').value.trim(),
+    endTime: document.getElementById('nm-end').value.trim(),
+    breakStart: document.getElementById('nm-bstart').value.trim() || null,
+    breakEnd: document.getElementById('nm-bend').value.trim() || null,
+    bufferMin: Number(document.getElementById('nm-buffer').value || 0),
+  };
+  try {
+    if (id) await api('/admin/mistris/'+id,{method:'PUT',body:JSON.stringify(body)});
+    else {
+      body.shopId = document.getElementById('nm-shop').value;
+      await api('/admin/shops/'+body.shopId+'/mistris',{method:'POST',body:JSON.stringify(body)});
+    }
+    closeModal(); toast('Mistri saved','success'); await loadMistris();
+  } catch(e){ toast(extractErr(e),'error'); }
+}
+async function blockMistri(id,val){ try{ await api('/admin/mistris/'+id+'/block',{method:'POST',body:JSON.stringify({blocked:val})}); toast(val?'Mistri blocked':'Mistri unblocked','success'); await loadMistris(); }catch(e){toast(extractErr(e),'error');} }
+async function removeMistri(id,name){
+  if (!confirm('Remove mistri "'+(name||'')+'"? They will not get new bookings.')) return;
+  try { await api('/admin/mistris/'+id,{method:'DELETE'}); toast('Mistri removed','success'); await loadMistris(); }catch(e){toast(extractErr(e),'error');}
+}
+function openHolidayModal(id){
+  const m = (state.data.mistris||[]).find(x=>x.id===id);
+  if (!m) return;
+  const rows = (m.holidays||[]).map(h=>`<tr><td>${String(h.date).slice(0,10)}</td><td>${h.reason||'-'}</td><td><button class="btn btn-danger btn-sm" onclick="delHoliday('${id}','${String(h.date).slice(0,10)}')">Remove</button></td></tr>`);
+  openModal('Holidays - '+m.name, `
+    <div class="field"><label>Add holiday date</label><input id="nh-date" type="date" /></div>
+    <div class="field"><label>Reason (optional)</label><input id="nh-reason" /></div>
+    <button class="btn btn-primary btn-sm" onclick="addHoliday('${id}')">Add Holiday</button>
+    <h4 style="margin:16px 0 8px">Current holidays</h4>
+    ${rows.length ? `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Reason</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '<div class="empty">No holidays</div>'}
+  `, `<button class="btn btn-ghost" onclick="closeModal()">Close</button>`);
+}
+async function addHoliday(id){
+  const date = document.getElementById('nh-date').value;
+  const reason = document.getElementById('nh-reason').value.trim() || null;
+  if (!date) { toast('Select a date','error'); return; }
+  try { await api('/admin/mistris/'+id+'/holiday',{method:'POST',body:JSON.stringify({date,reason})}); toast('Holiday added','success'); await loadMistris(); openHolidayModal(id); }
+  catch(e){ toast(extractErr(e),'error'); }
+}
+async function delHoliday(id,date){
+  try { await api('/admin/mistris/'+id+'/holiday?date='+date,{method:'DELETE'}); toast('Holiday removed','success'); await loadMistris(); openHolidayModal(id); }
+  catch(e){ toast(extractErr(e),'error'); }
+}
 async function viewShop(id) {
   const shop = (state.data.shops||[]).find(s=>s.id===id);
   let services=[]; try { services = await api('/services/shop/'+id); } catch(e){}
@@ -569,11 +721,12 @@ function renderBookings() {
         <input type="date" value="${f.date||''}" onchange="setFilter('bookings','date',this.value);renderBookings()" />
         <span style="margin-left:auto;color:var(--muted);font-size:13px">${list.length} bookings</span>
       </div>
-      ${table(['ID','Customer','Shop','Date/Time','Status','Amount','Discount','Commission'], pageItems.map(b=>`<tr>
+      ${table(['ID','Customer','Shop','Mistri','Date/Time','Status','Amount','Discount','Commission'], pageItems.map(b=>`<tr>
         <td>${shortId(b.id)}</td>
         <td>${b.customer?.name||'-'}<br><small style="color:var(--muted)">${b.customer?.phone||''}</small></td>
         <td>${b.shop?.name||'-'}</td>
-        <td>${fmtDate(b.date)} ${b.startTime||''}</td>
+        <td>${b.mistri?.name||'-'}</td>
+        <td>${fmtDate(b.date)} ${b.startTime||''}${b.extendedMin?` <small style="color:var(--warn)">+${b.extendedMin}m</small>`:''}</td>
         <td>${badgeStatus(b.status)}</td>
         <td>${money(b.totalAmount)}</td>
         <td>${money(b.discount)}</td>

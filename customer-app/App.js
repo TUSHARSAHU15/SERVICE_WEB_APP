@@ -17,13 +17,15 @@ import MyBookingsScreen from './src/screens/MyBookingsScreen';
 import ChatListScreen from './src/screens/ChatListScreen';
 import ChatScreen from './src/screens/ChatScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
+import NotificationsScreen from './src/screens/NotificationsScreen';
 
 import OwnerHomeScreen from './src/screens/owner/OwnerHomeScreen';
 import OwnerShopsScreen from './src/screens/owner/OwnerShopsScreen';
 import OwnerServicesScreen from './src/screens/owner/OwnerServicesScreen';
 import OwnerBookingsScreen from './src/screens/owner/OwnerBookingsScreen';
 import OwnerEarningsScreen from './src/screens/owner/OwnerEarningsScreen';
-import OwnerSlotsScreen from './src/screens/owner/OwnerSlotsScreen';
+import OwnerMistrisScreen from './src/screens/owner/OwnerMistrisScreen';
+import OwnerNotifyScreen from './src/screens/owner/OwnerNotifyScreen';
 import KycScreen from './src/screens/KycScreen';
 
 export const AuthContext = createContext(null);
@@ -99,9 +101,11 @@ export default function App() {
                   <Stack.Screen name="OwnerHome" component={OwnerHomeScreen} />
                   <Stack.Screen name="OwnerShops" component={OwnerShopsScreen} />
                   <Stack.Screen name="OwnerServices" component={OwnerServicesScreen} />
-                  <Stack.Screen name="OwnerSlots" component={OwnerSlotsScreen} />
+                  <Stack.Screen name="OwnerMistris" component={OwnerMistrisScreen} />
+                  <Stack.Screen name="OwnerNotify" component={OwnerNotifyScreen} />
                   <Stack.Screen name="OwnerBookings" component={OwnerBookingsScreen} />
                   <Stack.Screen name="OwnerEarnings" component={OwnerEarningsScreen} />
+                  <Stack.Screen name="Notifications" component={NotificationsScreen} />
                   <Stack.Screen name="ChatList" component={ChatListScreen} />
                   <Stack.Screen name="Chat" component={ChatScreen} />
                   <Stack.Screen name="Profile" component={ProfileScreen} />
@@ -115,6 +119,7 @@ export default function App() {
                 <Stack.Screen name="ShopDetail" component={ShopDetailScreen} />
                 <Stack.Screen name="Booking" component={BookingScreen} />
                 <Stack.Screen name="MyBookings" component={MyBookingsScreen} />
+                <Stack.Screen name="Notifications" component={NotificationsScreen} />
                 <Stack.Screen name="ChatList" component={ChatListScreen} />
                 <Stack.Screen name="Chat" component={ChatScreen} />
                 <Stack.Screen name="Profile" component={ProfileScreen} />

@@ -15,6 +15,7 @@ import { serviceIcon, toneAt } from '../icons';
 import LocationPicker from '../components/LocationPicker';
 import { BrandMark, Wordmark } from '../components/BrandLogo';
 import BottomNav from '../components/BottomNav';
+import NotificationBell from '../components/NotificationBell';
 import { GradientButton, InfoStrip } from '../components/UI';
 import { Reveal, PressScale, Pulse } from '../components/Anim';
 
@@ -174,13 +175,16 @@ export default function HomeScreen({ navigation }) {
                   <Text style={styles.locSub} numberOfLines={1}>{t('nearbyState')}</Text>
                 </View>
               </PressScale>
-              <PressScale style={styles.radiusBadge} onPress={openModal} activeScale={0.94}>
-                <Text style={styles.radiusBadgeNum}>{Math.round(location?.radiusKm || 20)} KM</Text>
-                <View style={styles.radiusBadgeRow}>
-                  <Text style={styles.radiusBadgeText}>{t('takSeva')}</Text>
-                  <Ionicons name="shield-checkmark" size={10} color="#fff" />
-                </View>
-              </PressScale>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <NotificationBell navigation={navigation} />
+                <PressScale style={styles.radiusBadge} onPress={openModal} activeScale={0.94}>
+                  <Text style={styles.radiusBadgeNum}>{Math.round(location?.radiusKm || 20)} KM</Text>
+                  <View style={styles.radiusBadgeRow}>
+                    <Text style={styles.radiusBadgeText}>{t('takSeva')}</Text>
+                    <Ionicons name="shield-checkmark" size={10} color="#fff" />
+                  </View>
+                </PressScale>
+              </View>
             </View>
             </Reveal>
 

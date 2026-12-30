@@ -3,33 +3,69 @@ const router = express.Router();
 const prisma = require('../config/prisma');
 const { authRequired, requireRole } = require('../middleware/auth');
 const { computeCommission } = require('../utils/commission');
+const { getSlotAvailability, parseDate, dateKey, toTime, toMin, SLOT_MIN, ACTIVE_STATUSES } = require('../utils/mistri');
+const { notifyBookingCreated, notifyWorkComplete, clearReminders } = require('../utils/notify');
 
-// Create booking
+// Create booking. The slot is shop level; the server auto-assigns a free mistri.
 router.post('/', authRequired, requireRole('CUSTOMER'), async (req, res) => {
-  const { shopId, timeSlotId, serviceIds, couponCode, notes } = req.body;
+  const { shopId, serviceIds, couponCode, notes } = req.body;
+  let { date, startTime, timeSlotId } = req.body;
   try {
+    // Backward compatibility: old clients send timeSlotId only.
+    if (timeSlotId && (!date || !startTime)) {
+      if (String(timeSlotId).includes('|')) {
+        const [d, t] = String(timeSlotId).split('|');
+        date = date || d;
+        startTime = startTime || t;
+      } else {
+        const legacy = await prisma.timeSlot.findUnique({ where: { id: timeSlotId } });
+        if (legacy) {
+          date = date || dateKey(legacy.date);
+          startTime = startTime || legacy.startTime;
+        }
+      }
+    }
+    if (!date || !startTime) return res.status(400).json({ error: 'date and startTime required' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return res.status(400).json({ error: 'Invalid date' });
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(startTime))) return res.status(400).json({ error: 'Invalid startTime' });
+
+    const day = parseDate(date);
+    const endTime = toTime(toMin(startTime) + SLOT_MIN);
+
     const result = await prisma.$transaction(async (tx) => {
-      const slot = await tx.timeSlot.findUnique({ where: { id: timeSlotId } });
-      if (!slot || slot.shopId !== shopId) throw new Error('Slot not found');
-      if (slot.isBooked || !slot.isAvailable) throw new Error('Slot not available');
-
       const shop = await tx.shop.findUnique({ where: { id: shopId } });
-      if (!shop || shop.temporarilyClosed) throw new Error('Shop closed');
+      if (!shop) throw new Error('Shop not found');
+      if (shop.isBlocked || !shop.isActive) throw new Error('Shop closed');
+      if (shop.temporarilyClosed) throw new Error('Shop closed');
 
-      // services
+      // Shop level capacity check: pick the first free mistri for this time.
+      const { eligibleByTime } = await getSlotAvailability(shop, date, tx);
+      const eligible = eligibleByTime[startTime] || [];
+      if (!eligible.length) throw new Error('Slot is full. Please choose another time.');
+      const assigned = eligible[0];
+
+      // Reserve one mistri seat for this shop, date and time.
+      const existingSlot = await tx.timeSlot.findUnique({
+        where: { mistriId_date_startTime: { mistriId: assigned.id, date: day, startTime } },
+      });
+      if (existingSlot && existingSlot.isBooked) throw new Error('Slot is full. Please choose another time.');
+      const slot = existingSlot
+        ? await tx.timeSlot.update({ where: { id: existingSlot.id }, data: { isBooked: true, isAvailable: true, endTime } })
+        : await tx.timeSlot.create({ data: { shopId, mistriId: assigned.id, date: day, startTime, endTime, isAvailable: true, isBooked: true } });
+
       const services = serviceIds?.length
-        ? await tx.service.findMany({ where: { id: { in: serviceIds } } })
+        ? await tx.service.findMany({ where: { id: { in: serviceIds }, shopId } })
         : [];
-      let total = services.reduce((s, x) => s + x.price, 0);
+      if (serviceIds?.length && services.length !== serviceIds.length) throw new Error('Selected service not found');
+      const total = services.reduce((s, x) => s + x.price, 0);
 
-      // coupon
       let coupon = null;
       let discount = 0;
       if (couponCode) {
         coupon = await tx.coupon.findUnique({ where: { code: couponCode } });
         const now = new Date();
         if (coupon && coupon.isActive && coupon.validFrom <= now && coupon.validTo >= now) {
-          if (coupon.type === 'PERCENT') discount = Math.min(total * (coupon.value/100), coupon.maxDiscount || Infinity);
+          if (coupon.type === 'PERCENT') discount = Math.min(total * (coupon.value / 100), coupon.maxDiscount || Infinity);
           else discount = coupon.value;
           if (coupon.minAmount && total < coupon.minAmount) discount = 0;
           coupon = await tx.coupon.update({ where: { id: coupon.id }, data: { usedCount: { increment: 1 } } });
@@ -40,40 +76,44 @@ router.post('/', authRequired, requireRole('CUSTOMER'), async (req, res) => {
       const finalAmount = Math.max(0, total - discount);
       const commission = computeCommission(finalAmount);
 
-      // mark slot booked
-      await tx.timeSlot.update({ where: { id: timeSlotId }, data: { isBooked: true } });
-
       const booking = await tx.booking.create({
         data: {
           customerId: req.user.userId,
           shopId,
-          timeSlotId,
-          date: slot.date,
-          startTime: slot.startTime,
+          mistriId: assigned.id,
+          timeSlotId: slot.id,
+          date: day,
+          startTime,
           status: 'PENDING',
           notes,
           couponId: coupon?.id || null,
           discount,
           totalAmount: finalAmount,
           commission,
-          services: { create: services.map(s => ({ serviceId: s.id, price: s.price })) },
+          services: { create: services.map((s) => ({ serviceId: s.id, price: s.price })) },
         },
-        include: { services: true, shop: true },
+        include: { services: { include: { service: true } }, shop: true, mistri: { select: { id: true, name: true } } },
       });
 
       await tx.commission.create({ data: { bookingId: booking.id, amount: commission, rate: 0.10 } });
-
-      // notification to owner
-      const owner = await tx.user.findUnique({ where: { id: shop.ownerId } });
-      // find owner user
-      await tx.notification.create({
-        data: { userId: shop.ownerId, title: 'New booking', body: `New booking for ${slot.startTime}`, type: 'BOOKING', data: { bookingId: booking.id } },
-      });
-
       return booking;
-    });
+    }, { timeout: 25000, maxWait: 10000 });
+
+    // Notifications: booking confirmed + 15 minute reminder schedule.
+    try {
+      const customer = await prisma.user.findUnique({ where: { id: result.customerId }, select: { id: true, name: true, phone: true } });
+      await notifyBookingCreated(prisma, {
+        booking: result,
+        shop: result.shop,
+        customer,
+        mistri: result.mistri,
+        serviceNames: (result.services || []).map((x) => x.service?.name).filter(Boolean).join(', '),
+      });
+    } catch (e) { console.error('notify booking failed', e.message); }
+
     res.status(201).json(result);
   } catch (e) {
+    if (e && e.code === 'P2002') return res.status(400).json({ error: 'Slot is full. Please choose another time.' });
     res.status(400).json({ error: e.message });
   }
 });
@@ -82,7 +122,7 @@ router.post('/', authRequired, requireRole('CUSTOMER'), async (req, res) => {
 router.get('/me', authRequired, requireRole('CUSTOMER'), async (req, res) => {
   const bookings = await prisma.booking.findMany({
     where: { customerId: req.user.userId },
-    include: { shop: true, services: { include: { service: true } }, payment: true, timeSlot: true },
+    include: { shop: true, mistri: { select: { id: true, name: true } }, services: { include: { service: true } }, payment: true, timeSlot: true },
     orderBy: { createdAt: 'desc' },
   });
   res.json(bookings);
@@ -91,17 +131,22 @@ router.get('/me', authRequired, requireRole('CUSTOMER'), async (req, res) => {
 // Owner bookings
 router.get('/owner', authRequired, requireRole('OWNER'), async (req, res) => {
   const shops = await prisma.shop.findMany({ where: { ownerId: req.user.userId }, select: { id: true } });
-  const shopIds = shops.map(s => s.id);
+  const shopIds = shops.map((s) => s.id);
   const { status, date } = req.query;
   const where = { shopId: { in: shopIds } };
   if (status) where.status = status;
-  if (date) where.date = new Date(date);
+  if (date) where.date = parseDate(date);
   const bookings = await prisma.booking.findMany({
     where,
-    include: { shop: { select: { id: true, name: true, address: true } }, customer: { select: { id: true, name: true } }, services: { include: { service: true } }, payment: true },
+    include: {
+      shop: { select: { id: true, name: true, address: true } },
+      customer: { select: { id: true, name: true } },
+      mistri: { select: { id: true, name: true } },
+      services: { include: { service: true } },
+      payment: true,
+    },
     orderBy: { createdAt: 'desc' },
   });
-  // hide customer phone
   res.json(bookings);
 });
 
@@ -109,7 +154,7 @@ router.get('/owner', authRequired, requireRole('OWNER'), async (req, res) => {
 router.get('/:id', authRequired, async (req, res) => {
   const booking = await prisma.booking.findUnique({
     where: { id: req.params.id },
-    include: { shop: true, customer: { select: { id: true, name: true } }, services: { include: { service: true } }, payment: true, timeSlot: true },
+    include: { shop: true, customer: { select: { id: true, name: true } }, mistri: { select: { id: true, name: true } }, services: { include: { service: true } }, payment: true, timeSlot: true },
   });
   if (!booking) return res.status(404).json({ error: 'Not found' });
   res.json(booking);
@@ -117,10 +162,19 @@ router.get('/:id', authRequired, async (req, res) => {
 
 // Accept
 router.post('/:id/accept', authRequired, requireRole('OWNER'), async (req, res) => {
-  const booking = await prisma.booking.findUnique({ where: { id: req.params.id }, include: { shop: true } });
+  const booking = await prisma.booking.findUnique({ where: { id: req.params.id }, include: { shop: true, mistri: true } });
   if (!booking || booking.shop.ownerId !== req.user.userId) return res.status(403).json({ error: 'Forbidden' });
   const updated = await prisma.booking.update({ where: { id: req.params.id }, data: { status: 'ACCEPTED' } });
-  await prisma.notification.create({ data: { userId: booking.customerId, title: 'Booking accepted', body: 'Your booking was accepted', type: 'BOOKING', data: { bookingId: booking.id } } });
+  await prisma.notification.create({
+    data: {
+      userId: booking.customerId,
+      title: booking.shop.name,
+      body: `Your booking was accepted${booking.mistri ? ' and assigned to ' + booking.mistri.name : ''}.`,
+      type: 'BOOKING',
+      category: 'BOOKING',
+      data: { bookingId: booking.id },
+    },
+  });
   res.json(updated);
 });
 
@@ -131,8 +185,9 @@ router.post('/:id/reject', authRequired, requireRole('OWNER'), async (req, res) 
   await prisma.$transaction(async (tx) => {
     await tx.booking.update({ where: { id: req.params.id }, data: { status: 'REJECTED', timeSlotId: null } });
     if (booking.timeSlotId) await tx.timeSlot.update({ where: { id: booking.timeSlotId }, data: { isBooked: false } });
+    await clearReminders(tx, booking.id);
   });
-  await prisma.notification.create({ data: { userId: booking.customerId, title: 'Booking rejected', body: 'Your booking was rejected', type: 'BOOKING', data: { bookingId: booking.id } } });
+  await prisma.notification.create({ data: { userId: booking.customerId, title: 'Booking rejected', body: 'Your booking was rejected', type: 'BOOKING', category: 'BOOKING', data: { bookingId: booking.id } } });
   res.json({ ok: true });
 });
 
@@ -140,23 +195,77 @@ router.post('/:id/reject', authRequired, requireRole('OWNER'), async (req, res) 
 router.post('/:id/cancel', authRequired, requireRole('CUSTOMER'), async (req, res) => {
   const booking = await prisma.booking.findUnique({ where: { id: req.params.id } });
   if (!booking || booking.customerId !== req.user.userId) return res.status(403).json({ error: 'Forbidden' });
-  if (['COMPLETED','CANCELLED'].includes(booking.status)) return res.status(400).json({ error: 'Cannot cancel' });
+  if (['COMPLETED', 'CANCELLED'].includes(booking.status)) return res.status(400).json({ error: 'Cannot cancel' });
   await prisma.$transaction(async (tx) => {
     await tx.booking.update({ where: { id: req.params.id }, data: { status: 'CANCELLED', timeSlotId: null } });
     if (booking.timeSlotId) await tx.timeSlot.update({ where: { id: booking.timeSlotId }, data: { isBooked: false } });
+    await clearReminders(tx, booking.id);
   });
-  // notify owner
   const shop = await prisma.shop.findUnique({ where: { id: booking.shopId } });
-  if (shop) await prisma.notification.create({ data: { userId: shop.ownerId, title: 'Booking cancelled', body: 'A booking was cancelled', type: 'BOOKING', data: { bookingId: booking.id } } });
+  if (shop) await prisma.notification.create({ data: { userId: shop.ownerId, title: 'Booking cancelled', body: 'A booking was cancelled', type: 'BOOKING', category: 'BOOKING', data: { bookingId: booking.id } } });
   res.json({ ok: true });
 });
 
-// Complete (owner) - mark completed
-router.post('/:id/complete', authRequired, requireRole('OWNER'), async (req, res) => {
+// Extend time (owner): add 30 minutes when the work is running late.
+router.post('/:id/extend', authRequired, requireRole('OWNER'), async (req, res) => {
   const booking = await prisma.booking.findUnique({ where: { id: req.params.id }, include: { shop: true } });
   if (!booking || booking.shop.ownerId !== req.user.userId) return res.status(403).json({ error: 'Forbidden' });
-  const updated = await prisma.booking.update({ where: { id: req.params.id }, data: { status: 'COMPLETED' } });
+  if (!['PENDING', 'ACCEPTED', 'CONFIRMED'].includes(booking.status)) {
+    return res.status(400).json({ error: 'Only active bookings can be extended' });
+  }
+  const addMin = 30;
+  if ((booking.extendedMin || 0) + addMin > 180) return res.status(400).json({ error: 'Maximum extension reached' });
+  const extendedMin = (booking.extendedMin || 0) + addMin;
+  const updated = await prisma.booking.update({ where: { id: booking.id }, data: { extendedMin } });
+  if (booking.timeSlotId) {
+    const slot = await prisma.timeSlot.findUnique({ where: { id: booking.timeSlotId } });
+    if (slot) {
+      await prisma.timeSlot.update({
+        where: { id: slot.id },
+        data: { endTime: toTime(toMin(slot.startTime) + SLOT_MIN + extendedMin) },
+      });
+    }
+  }
+  res.json(updated);
+});
+
+// Complete (owner) - mistri becomes free after the buffer time.
+router.post('/:id/complete', authRequired, requireRole('OWNER'), async (req, res) => {
+  const booking = await prisma.booking.findUnique({
+    where: { id: req.params.id },
+    include: { shop: true, customer: { select: { id: true, name: true } }, mistri: true, services: { include: { service: true } } },
+  });
+  if (!booking || booking.shop.ownerId !== req.user.userId) return res.status(403).json({ error: 'Forbidden' });
+  if (booking.status === 'COMPLETED') return res.status(400).json({ error: 'Booking is already completed' });
+  if (['REJECTED', 'CANCELLED'].includes(booking.status)) return res.status(400).json({ error: 'Booking is not active' });
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const b = await tx.booking.update({ where: { id: booking.id }, data: { status: 'COMPLETED' } });
+    if (booking.timeSlotId) {
+      await tx.timeSlot.update({ where: { id: booking.timeSlotId }, data: { isBooked: false } });
+    }
+    if (booking.mistriId) {
+      const bufferMin = booking.mistri?.bufferMin ?? 30;
+      await tx.mistri.update({
+        where: { id: booking.mistriId },
+        data: { bufferUntil: new Date(Date.now() + bufferMin * 60 * 1000) },
+      });
+    }
+    return b;
+  });
+
+  try {
+    await notifyWorkComplete(prisma, {
+      booking,
+      shop: booking.shop,
+      customer: booking.customer,
+      mistri: booking.mistri,
+      serviceNames: (booking.services || []).map((x) => x.service?.name).filter(Boolean).join(', '),
+    });
+  } catch (e) { console.error('notify complete failed', e.message); }
+
   res.json(updated);
 });
 
 module.exports = router;
+module.exports.ACTIVE_STATUSES = ACTIVE_STATUSES;

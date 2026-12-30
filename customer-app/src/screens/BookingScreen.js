@@ -69,7 +69,7 @@ export default function BookingScreen({ route, navigation }) {
       try {
         const sl = await api('/slots?shopId=' + shopId + '&date=' + date);
         setSlots(sl);
-        setSlotId(prev => (sl.some(s => s.id === prev && s.isAvailable && !s.isBooked) ? prev : null));
+        setSlotId(prev => (sl.some(s => s.id === prev && !s.isFull) ? prev : null));
       } catch (e) { setSlots([]); }
       finally { setLoadingSlots(false); }
     })();
@@ -79,7 +79,6 @@ export default function BookingScreen({ route, navigation }) {
   const subtotal = selectedServices.reduce((sum, s) => sum + Number(s.price || 0), 0);
   const totalDuration = selectedServices.reduce((sum, s) => sum + (s.durationMin || 30), 0) || 30;
   const selectedSlot = slots.find(s => s.id === slotId);
-  const availableSlots = slots.filter(s => s.isAvailable && !s.isBooked);
   const shopName = shop?.name || route.params?.shopName || '';
 
   function toggleService(id) {
@@ -99,7 +98,8 @@ export default function BookingScreen({ route, navigation }) {
         method: 'POST',
         body: JSON.stringify({
           shopId,
-          timeSlotId: slotId,
+          date,
+          startTime: selectedSlot.startTime,
           serviceIds: selectedIds,
           couponCode: couponCode.trim() || undefined,
           notes: notes.trim() || undefined,
@@ -225,22 +225,35 @@ export default function BookingScreen({ route, navigation }) {
             <Text style={[styles.h2, { marginTop: 16 }]}>{t('chooseTime')}</Text>
             {loadingSlots ? (
               <ActivityIndicator style={{ marginTop: 16 }} color={colors.orange} />
-            ) : availableSlots.length === 0 ? (
+            ) : slots.length === 0 ? (
               <View style={styles.emptyBox}><Text style={styles.emptyText}>{t('noSlots')}</Text></View>
             ) : (
+              <>
               <View style={styles.slotGrid}>
-                {availableSlots.map((s, i) => {
+                {slots.map((s, i) => {
                   const active = slotId === s.id;
+                  const full = !!s.isFull;
                   return (
-                    <Reveal key={s.id} delay={Math.min(i, 12) * 35} from="zoom" style={styles.slotWrap}>
-                    <PressScale style={[styles.slotChip, active && styles.slotChipActive]} activeScale={0.93} onPress={() => setSlotId(s.id)}>
-                      <Text style={[styles.slotText, active && styles.dayTextLight]}>{formatTime(s.startTime)}</Text>
+                    <Reveal key={s.id} delay={Math.min(i, 14) * 28} from="zoom" style={styles.slotWrap}>
+                    <PressScale
+                      style={[styles.slotChip, active && styles.slotChipActive, full && styles.slotChipFull]}
+                      activeScale={full ? 1 : 0.93}
+                      onPress={() => { if (!full) setSlotId(s.id); }}
+                    >
+                      <Text style={[styles.slotText, active && styles.dayTextLight, full && styles.slotTextFull]}>
+                        {full ? t('slotFull') : formatTime(s.startTime)}
+                      </Text>
                       {active ? <Ionicons name="checkmark" size={13} color="#fff" /> : null}
                     </PressScale>
                     </Reveal>
                   );
                 })}
               </View>
+              <View style={styles.legendRow}>
+                <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#fff', borderColor: colors.line, borderWidth: 1.2 }]} /><Text style={styles.legendText}>{t('available')}</Text></View>
+                <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#F1E4E4' }]} /><Text style={styles.legendText}>{t('slotFull')}</Text></View>
+              </View>
+              </>
             )}
 
             <GradientButton
@@ -415,7 +428,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4,
   },
   slotChipActive: { backgroundColor: colors.orange, borderColor: colors.orange },
+  slotChipFull: { backgroundColor: '#F1E4E4', borderColor: '#E4CCCC' },
   slotText: { fontSize: 12, fontWeight: '800', color: colors.ink },
+  slotTextFull: { color: '#B04A4A', fontSize: 11, letterSpacing: 0.4 },
+  legendRow: { flexDirection: 'row', gap: 16, marginTop: 12 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legendDot: { width: 12, height: 12, borderRadius: 4 },
+  legendText: { fontSize: 11, color: colors.muted, fontWeight: '700' },
   shopCard: {
     flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 16,
     borderWidth: 1, borderColor: colors.line, padding: 12, marginTop: 12,

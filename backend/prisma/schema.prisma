@@ -141,13 +141,53 @@ model Shop {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
+  notifBookingTemplate  String?
+  notifReminderTemplate String?
+  notifCompleteTemplate String?
+
   services      Service[]
   availability  ShopAvailability[]
+  mistris       Mistri[]
   timeSlots     TimeSlot[]
   bookings      Booking[]
   chats         Chat[]
   reviews       Review[]
   media         Media[]
+}
+
+// A mistri (technician) works under one shop. Each mistri has a separate
+// working time, break, holiday list and buffer after work completion.
+model Mistri {
+  id          String    @id @default(cuid())
+  shopId      String
+  shop        Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name        String
+  phone       String?
+  isActive    Boolean   @default(true)
+  isBlocked   Boolean   @default(false)
+  startTime   String    @default("10:00")
+  endTime     String    @default("19:00")
+  breakStart  String?
+  breakEnd    String?
+  bufferMin   Int       @default(30)
+  bufferUntil DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  holidays  MistriHoliday[]
+  timeSlots TimeSlot[]
+  bookings  Booking[]
+}
+
+model MistriHoliday {
+  id        String   @id @default(cuid())
+  mistriId  String
+  mistri    Mistri   @relation(fields: [mistriId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@unique([mistriId, date])
 }
 
 model Service {
@@ -183,6 +223,8 @@ model TimeSlot {
   id        String   @id @default(cuid())
   shopId    String
   shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  mistriId  String?
+  mistri    Mistri?  @relation(fields: [mistriId], references: [id], onDelete: Cascade)
   date      DateTime @db.Date
   startTime String
   endTime   String
@@ -192,7 +234,8 @@ model TimeSlot {
 
   booking   Booking?
 
-  @@unique([shopId, date, startTime])
+  @@unique([mistriId, date, startTime])
+  @@index([shopId, date])
 }
 
 model Booking {
@@ -212,6 +255,9 @@ model Booking {
   discount    Float         @default(0)
   totalAmount Float         @default(0)
   commission  Float         @default(0)
+  mistriId    String?
+  mistri      Mistri?       @relation(fields: [mistriId], references: [id])
+  extendedMin Int           @default(0)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
@@ -294,15 +340,18 @@ model Media {
 }
 
 model Notification {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   title     String
   body      String
   type      String
+  category  String?
   data      Json?
-  isRead    Boolean  @default(false)
-  createdAt DateTime @default(now())
+  sendAt    DateTime?
+  dedupeKey String?   @unique
+  isRead    Boolean   @default(false)
+  createdAt DateTime  @default(now())
 }
 
 model Review {
