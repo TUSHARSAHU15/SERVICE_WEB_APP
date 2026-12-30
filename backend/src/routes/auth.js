@@ -41,13 +41,15 @@ router.post('/create-pin', async (req, res) => {
   const cleanPin = String(pin ?? '');
   if (!PIN_RE.test(cleanPin)) return res.status(400).json({ error: 'PIN must be 4 digits' });
   const cleanPhone = String(phone).trim();
+  const cleanName = String(name || '').trim();
   const requestedRole = roleFromBody(role);
   const pinHash = await bcrypt.hash(cleanPin, 10);
 
   let user = await prisma.user.findUnique({ where: { phone: cleanPhone } });
   if (!user) {
+    if (!cleanName) return res.status(400).json({ error: 'Name is required' });
     user = await prisma.user.create({
-      data: { phone: cleanPhone, name: name || null, role: requestedRole, pinHash },
+      data: { phone: cleanPhone, name: cleanName, role: requestedRole, pinHash },
     });
   } else {
     if (user.role !== requestedRole) {
@@ -56,8 +58,9 @@ router.post('/create-pin', async (req, res) => {
     if (user.pinHash) {
       return res.status(400).json({ error: 'PIN is already set for this number. Please login or use Forgot PIN.' });
     }
+    if (!user.name && !cleanName) return res.status(400).json({ error: 'Name is required' });
     const data = { pinHash };
-    if (!user.name && name) data.name = name;
+    if (!user.name && cleanName) data.name = cleanName;
     user = await prisma.user.update({ where: { id: user.id }, data });
   }
   const token = signToken({ userId: user.id, role: user.role });

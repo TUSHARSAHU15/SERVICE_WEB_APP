@@ -63,11 +63,12 @@ export default function LoginScreen() {
   }
 
   async function createPin() {
+    if (!name.trim()) return Alert.alert(t('nameRequired'));
     if (!PIN_RE.test(pin)) return Alert.alert(t('pinLength'));
     if (pin !== confirmPin) return Alert.alert(t('pinMismatch'));
     setLoading(true);
     try {
-      const res = await api('/auth/create-pin', { method: 'POST', body: JSON.stringify({ phone: phone.trim(), pin, role, name }) });
+      const res = await api('/auth/create-pin', { method: 'POST', body: JSON.stringify({ phone: phone.trim(), pin, role, name: name.trim() }) });
       await finishLogin(res);
     } catch (e) { Alert.alert('Error', e.message); }
     finally { setLoading(false); }
@@ -158,9 +159,9 @@ export default function LoginScreen() {
 
           {step === 'create' && (
             <>
-              <Text style={styles.label}>{account?.name ? t('registeredName') : t('nameOptional')}</Text>
+              <Text style={styles.label}>{account?.name ? t('registeredName') : t('name')} *</Text>
               <View style={styles.fieldBox}>
-                <TextInput style={styles.input} placeholder={account?.name ? t('registeredName') : t('nameOptional')} placeholderTextColor="#9AA69D" value={name} onChangeText={setName} />
+                <TextInput style={styles.input} placeholder={account?.name ? t('registeredName') : t('yourName')} placeholderTextColor="#9AA69D" value={name} onChangeText={setName} autoCapitalize="words" />
               </View>
 
               <Text style={styles.label}>{t('pin')}</Text>
