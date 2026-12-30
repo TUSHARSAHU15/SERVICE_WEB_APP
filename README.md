@@ -11,7 +11,7 @@ Vercel projects: `apna-mistri-api` (root `backend`), `apna-mistri-admin` (root `
 
 Admin: `admin@bookingapp.com`. The live admin password is not stored in this repo; change it after any deployment. The live API runs on Vercel with Neon Postgres and Vercel Blob for uploads.
 
-Demo OTP: with no SMS gateway, the live API returns the OTP as `devCode` only for numbers listed in the `DEMO_PHONES` env variable: `9876543210`, `9876543211` (customers) and `9876543212`, `9876543213` (providers). Other numbers need a real SMS gateway.
+Login: mobile number + 4-digit PIN. On the first login for a number, the user creates a PIN. If the PIN is forgotten, the user enters the registered name to set a new PIN. Demo numbers: `9876543210`, `9876543211` (customers) and `9876543212`, `9876543213` (providers).
 
 Demo data: run `node prisma/seed-demo.js` from `backend/` with the unpooled `DATABASE_URL` to add demo shops, services, customers, providers, bookings, payments, reviews and coupons.
  This repo contains the **backend API** (Node.js + Express + PostgreSQL), a **static admin web panel**, and a **React Native (Expo) customer/owner app**.
@@ -46,8 +46,7 @@ Demo data: run `node prisma/seed-demo.js` from `backend/` with the unpooled `DAT
    - `DATABASE_URL` – PostgreSQL connection string, e.g. `postgresql://booking:booking123@localhost:5432/booking_app?schema=public`
    - `PORT` – API port (default `4000`)
    - `JWT_SECRET` – secret used to sign JWTs (use a long random string in production)
-   - `NODE_ENV` – `development` returns OTP codes in responses; use `production` otherwise
-   - `DEMO_PHONES` – comma-separated phone numbers that get the OTP as `devCode` in production (demo numbers only)
+   - `NODE_ENV` – use `production` on live deployments
 4. Run database migrations and seed data:
    ```bash
    npx prisma migrate dev
@@ -105,7 +104,7 @@ The admin panel is a static site. Serve the `admin-web/` folder with any static 
    A default `config.js` is included. See `customer-app/src/config.example.js`. On a real device, use your machine's LAN IP (e.g. `http://192.168.x.x:4000/api`).
 
 ## Key features implemented
-- OTP auth (dev returns code), JWT
+- Phone + PIN auth (first-time PIN creation, forgot PIN), JWT
 - Shops, categories, services, slots, availability/holidays
 - Booking with double-booking prevention, commission, coupons
 - In-app chat + photo upload (masked phone numbers)
@@ -116,7 +115,7 @@ The admin panel is a static site. Serve the `admin-web/` folder with any static 
 - Provider KYC with admin verification
 
 ## Not yet implemented
-- Real SMS/OTP gateway, push notifications (FCM)
+- Real SMS gateway (forgot PIN currently checks the registered name), push notifications (FCM)
 - Real payment gateway (Razorpay)
 - File storage on cloud (S3/Cloudinary) – currently local `uploads/`
 - i18n strings (Hindi/English) – schema supports names; UI strings partially done

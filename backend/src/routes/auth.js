@@ -1,44 +1,111 @@
 const express = require('express');
 const router = express.Router();
 const prisma = require('../config/prisma');
-const { sendOtp, verifyOtp } = require('../utils/otp');
 const { signToken } = require('../middleware/auth');
 const bcrypt = require('bcryptjs');
 
-// Demo numbers that get the OTP code in the API response (no SMS gateway).
-function demoPhones() {
-  return String(process.env.DEMO_PHONES || '').split(',').map(p => p.trim()).filter(Boolean);
+const PIN_RE = /^\d{4}$/;
+
+function roleFromBody(role) {
+  return role === 'owner' ? 'OWNER' : 'CUSTOMER';
 }
 
-// Send OTP
-router.post('/send-otp', async (req, res) => {
+function roleLabel(role) {
+  return role === 'OWNER' ? 'a service provider' : 'a customer';
+}
+
+function userPayload(user) {
+  return { id: user.id, phone: user.phone, name: user.name, role: user.role };
+}
+
+// Check if a number has an account and a PIN, so the app knows which step to show.
+router.post('/pin-status', async (req, res) => {
   const { phone, role } = req.body;
   if (!phone) return res.status(400).json({ error: 'phone required' });
   const cleanPhone = String(phone).trim();
-  const code = sendOtp(cleanPhone);
-  // Return the code only in local development or for listed demo numbers.
-  const showCode = process.env.NODE_ENV === 'development' || demoPhones().includes(cleanPhone);
-  res.json({ message: 'OTP sent', devCode: showCode ? code : undefined });
+  const requestedRole = roleFromBody(role);
+  const user = await prisma.user.findUnique({ where: { phone: cleanPhone } });
+  if (!user) return res.json({ exists: false, hasPin: false });
+  res.json({
+    exists: true,
+    hasPin: !!user.pinHash,
+    roleMismatch: user.role !== requestedRole,
+    name: user.name || '',
+  });
 });
 
-// Verify OTP and login/register
-router.post('/verify-otp', async (req, res) => {
-  const { phone, code, role, name } = req.body;
-  if (!phone || !code) return res.status(400).json({ error: 'phone and code required' });
+// First-time login: create a 4-digit PIN (creates the account if new).
+router.post('/create-pin', async (req, res) => {
+  const { phone, pin, role, name } = req.body;
+  if (!phone) return res.status(400).json({ error: 'phone required' });
+  const cleanPin = String(pin ?? '');
+  if (!PIN_RE.test(cleanPin)) return res.status(400).json({ error: 'PIN must be 4 digits' });
   const cleanPhone = String(phone).trim();
-  if (!verifyOtp(cleanPhone, code)) return res.status(400).json({ error: 'Invalid or expired OTP' });
+  const requestedRole = roleFromBody(role);
+  const pinHash = await bcrypt.hash(cleanPin, 10);
 
-  const requestedRole = role === 'owner' ? 'OWNER' : 'CUSTOMER';
   let user = await prisma.user.findUnique({ where: { phone: cleanPhone } });
   if (!user) {
     user = await prisma.user.create({
-      data: { phone: cleanPhone, name: name || null, role: requestedRole },
+      data: { phone: cleanPhone, name: name || null, role: requestedRole, pinHash },
     });
-  } else if (user.role !== requestedRole) {
-    return res.status(400).json({ error: 'This number is already registered as ' + (user.role === 'OWNER' ? 'a service provider' : 'a customer') });
+  } else {
+    if (user.role !== requestedRole) {
+      return res.status(400).json({ error: 'This number is already registered as ' + roleLabel(user.role) });
+    }
+    if (user.pinHash) {
+      return res.status(400).json({ error: 'PIN is already set for this number. Please login or use Forgot PIN.' });
+    }
+    const data = { pinHash };
+    if (!user.name && name) data.name = name;
+    user = await prisma.user.update({ where: { id: user.id }, data });
   }
   const token = signToken({ userId: user.id, role: user.role });
-  res.json({ token, user: { id: user.id, phone: user.phone, name: user.name, role: user.role } });
+  res.json({ token, user: userPayload(user) });
+});
+
+// Login with phone + PIN.
+router.post('/login-pin', async (req, res) => {
+  const { phone, pin, role } = req.body;
+  if (!phone || !pin) return res.status(400).json({ error: 'phone and PIN required' });
+  const cleanPhone = String(phone).trim();
+  const cleanPin = String(pin).trim();
+  const requestedRole = roleFromBody(role);
+  const user = await prisma.user.findUnique({ where: { phone: cleanPhone } });
+  if (!user) return res.status(400).json({ error: 'No account found for this number. Please create a PIN.' });
+  if (user.role !== requestedRole) {
+    return res.status(400).json({ error: 'This number is already registered as ' + roleLabel(user.role) });
+  }
+  if (!user.pinHash) return res.status(400).json({ error: 'No PIN set for this number yet. Please create a PIN.' });
+  const ok = await bcrypt.compare(cleanPin, user.pinHash);
+  if (!ok) return res.status(400).json({ error: 'Incorrect PIN' });
+  const token = signToken({ userId: user.id, role: user.role });
+  res.json({ token, user: userPayload(user) });
+});
+
+// Forgot PIN: verify the registered name, then set a new PIN.
+router.post('/reset-pin', async (req, res) => {
+  const { phone, pin, role, name } = req.body;
+  if (!phone) return res.status(400).json({ error: 'phone required' });
+  const cleanPin = String(pin ?? '');
+  if (!PIN_RE.test(cleanPin)) return res.status(400).json({ error: 'PIN must be 4 digits' });
+  const cleanPhone = String(phone).trim();
+  const requestedRole = roleFromBody(role);
+  const user = await prisma.user.findUnique({ where: { phone: cleanPhone } });
+  if (!user) return res.status(400).json({ error: 'No account found for this number.' });
+  if (user.role !== requestedRole) {
+    return res.status(400).json({ error: 'This number is already registered as ' + roleLabel(user.role) });
+  }
+  if (user.name) {
+    const given = String(name || '').trim().toLowerCase();
+    if (!given || given !== String(user.name).trim().toLowerCase()) {
+      return res.status(400).json({ error: 'Name does not match our records' });
+    }
+  }
+  const pinHash = await bcrypt.hash(cleanPin, 10);
+  const updated = await prisma.user.update({ where: { id: user.id }, data: { pinHash } });
+  const token = signToken({ userId: updated.id, role: updated.role });
+  res.json({ token, user: userPayload(updated) });
 });
 
 // Update profile

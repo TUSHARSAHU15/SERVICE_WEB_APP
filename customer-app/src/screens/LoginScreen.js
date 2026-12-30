@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { api, setToken } from '../api';
@@ -9,50 +9,110 @@ import { colors, brandGradient, greenGradient } from '../theme';
 import { BrandMark, Wordmark } from '../components/BrandLogo';
 import { GradientButton } from '../components/UI';
 
+const PIN_RE = /^\d{4}$/;
+
 export default function LoginScreen() {
   const { setUser } = useAuth();
   const { t } = useLang();
   const [phone, setPhone] = useState('');
-  const [code, setCode] = useState('');
+  const [pin, setPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
   const [name, setName] = useState('');
   const [role, setRole] = useState('customer');
   const [step, setStep] = useState('phone');
-  const [devCode, setDevCode] = useState(null);
+  const [account, setAccount] = useState(null);
   const [loading, setLoading] = useState(false);
 
   const isOwner = role === 'owner';
   const heroGradient = brandGradient;
   const actionGradient = greenGradient;
 
-  async function sendOtp() {
-    if (!phone) return Alert.alert('Enter phone');
+  function resetPinFields() {
+    setPin('');
+    setConfirmPin('');
+  }
+
+  function goTo(nextStep) {
+    resetPinFields();
+    setStep(nextStep);
+  }
+
+  async function finishLogin(res) {
+    setToken(res.token);
+    const u = await api('/auth/me');
+    setUser(u);
+  }
+
+  async function checkPhone() {
+    const cleanPhone = phone.trim();
+    if (cleanPhone.length !== 10) return Alert.alert(t('invalidPhone'));
     setLoading(true);
     try {
-      const res = await api('/auth/send-otp', { method: 'POST', body: JSON.stringify({ phone, role }) });
-      setDevCode(res.devCode);
-      setStep('code');
+      const res = await api('/auth/pin-status', { method: 'POST', body: JSON.stringify({ phone: cleanPhone, role }) });
+      if (res.roleMismatch) return Alert.alert(t('roleMismatch'));
+      setAccount(res);
+      if (!res.exists || !res.hasPin) {
+        setName(res.name || '');
+        goTo('create');
+      } else {
+        goTo('pin');
+      }
     } catch (e) { Alert.alert('Error', e.message); }
     finally { setLoading(false); }
   }
 
-  async function verify() {
-    if (!code) return Alert.alert('Enter OTP');
+  async function createPin() {
+    if (!PIN_RE.test(pin)) return Alert.alert(t('pinLength'));
+    if (pin !== confirmPin) return Alert.alert(t('pinMismatch'));
     setLoading(true);
     try {
-      const res = await api('/auth/verify-otp', { method: 'POST', body: JSON.stringify({ phone, code, role, name }) });
-      setToken(res.token);
-      const u = await api('/auth/me');
-      setUser(u);
+      const res = await api('/auth/create-pin', { method: 'POST', body: JSON.stringify({ phone: phone.trim(), pin, role, name }) });
+      await finishLogin(res);
     } catch (e) { Alert.alert('Error', e.message); }
     finally { setLoading(false); }
   }
+
+  async function loginWithPin() {
+    if (!PIN_RE.test(pin)) return Alert.alert(t('pinLength'));
+    setLoading(true);
+    try {
+      const res = await api('/auth/login-pin', { method: 'POST', body: JSON.stringify({ phone: phone.trim(), pin, role }) });
+      await finishLogin(res);
+    } catch (e) { Alert.alert('Error', e.message); }
+    finally { setLoading(false); }
+  }
+
+  async function resetPin() {
+    if (account?.name && !name.trim()) return Alert.alert(t('nameRequired'));
+    if (!PIN_RE.test(pin)) return Alert.alert(t('pinLength'));
+    if (pin !== confirmPin) return Alert.alert(t('pinMismatch'));
+    setLoading(true);
+    try {
+      const res = await api('/auth/reset-pin', { method: 'POST', body: JSON.stringify({ phone: phone.trim(), pin, role, name }) });
+      await finishLogin(res);
+    } catch (e) { Alert.alert('Error', e.message); }
+    finally { setLoading(false); }
+  }
+
+  const titles = {
+    phone: isOwner ? t('providerLogin') : t('customerLogin'),
+    create: t('createPin'),
+    pin: t('enterPin'),
+    forgot: t('resetPin'),
+  };
+  const subs = {
+    phone: isOwner ? t('providerLoginSub') : t('customerLoginSub'),
+    create: t('createPinSub'),
+    pin: t('enterPinSub'),
+    forgot: t('resetPinSub'),
+  };
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.cream }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{ paddingBottom: 30 }} showsVerticalScrollIndicator={false}>
         <LinearGradient colors={heroGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
           <View style={styles.logoWrap}>
-            <BrandMark size={84} />
+            <BrandMark size={104} style={styles.logoImg} />
           </View>
           <Wordmark size={27} light />
           <Text style={styles.heroTitle}>{isOwner ? `${t('providerHeroTitle')} ${t('providerHeroTitle2')}` : `${t('heroTitle')} ${t('heroTitle2')}`}</Text>
@@ -60,10 +120,10 @@ export default function LoginScreen() {
         </LinearGradient>
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>{step === 'phone' ? (isOwner ? t('providerLogin') : t('customerLogin')) : t('verify')}</Text>
-          <Text style={styles.cardSub}>{step === 'phone' ? (isOwner ? t('providerLoginSub') : t('customerLoginSub')) : t('otpCode')}</Text>
+          <Text style={styles.cardTitle}>{titles[step]}</Text>
+          <Text style={styles.cardSub}>{subs[step]}</Text>
 
-          {step === 'phone' ? (
+          {step === 'phone' && (
             <>
               <Text style={styles.label}>{t('signInAs')}</Text>
               <View style={styles.roleRow}>
@@ -80,26 +140,73 @@ export default function LoginScreen() {
                 <Text style={styles.prefix}>+91</Text>
                 <TextInput style={styles.input} placeholder={t('mobileNumber')} placeholderTextColor="#9AA69D" keyboardType="phone-pad" value={phone} onChangeText={setPhone} maxLength={10} />
               </View>
-              <GradientButton label={t('loginBtn')} iconRight="arrow-forward" gradient={actionGradient} loading={loading} onPress={sendOtp} style={{ marginTop: 14 }} />
+              <GradientButton label={t('continueBtn')} iconRight="arrow-forward" gradient={actionGradient} loading={loading} onPress={checkPhone} style={{ marginTop: 14 }} />
             </>
-          ) : (
+          )}
+
+          {step === 'create' && (
             <>
-              {devCode ? (
-                <View style={styles.devPill}>
-                  <Ionicons name="information-circle" size={14} color={colors.greenDeep} />
-                  <Text style={styles.dev}>{t('devOtp')}: {devCode}</Text>
-                </View>
+              <Text style={styles.label}>{account?.name ? t('registeredName') : t('nameOptional')}</Text>
+              <View style={styles.fieldBox}>
+                <TextInput style={styles.input} placeholder={account?.name ? t('registeredName') : t('nameOptional')} placeholderTextColor="#9AA69D" value={name} onChangeText={setName} />
+              </View>
+
+              <Text style={styles.label}>{t('pin')}</Text>
+              <View style={styles.fieldBox}>
+                <TextInput style={styles.input} placeholder="••••" placeholderTextColor="#9AA69D" keyboardType="number-pad" secureTextEntry value={pin} onChangeText={v => setPin(v.replace(/\D/g, ''))} maxLength={4} />
+              </View>
+
+              <Text style={styles.label}>{t('confirmPin')}</Text>
+              <View style={styles.fieldBox}>
+                <TextInput style={styles.input} placeholder="••••" placeholderTextColor="#9AA69D" keyboardType="number-pad" secureTextEntry value={confirmPin} onChangeText={v => setConfirmPin(v.replace(/\D/g, ''))} maxLength={4} />
+              </View>
+
+              <GradientButton label={t('createPinBtn')} iconRight="arrow-forward" gradient={actionGradient} loading={loading} onPress={createPin} style={{ marginTop: 14 }} />
+              <TouchableOpacity style={styles.backBtn} onPress={() => goTo('phone')}>
+                <Text style={styles.backText}>← {t('back')}</Text>
+              </TouchableOpacity>
+            </>
+          )}
+
+          {step === 'pin' && (
+            <>
+              <Text style={styles.label}>{t('pin')}</Text>
+              <View style={styles.fieldBox}>
+                <TextInput style={styles.input} placeholder="••••" placeholderTextColor="#9AA69D" keyboardType="number-pad" secureTextEntry value={pin} onChangeText={v => setPin(v.replace(/\D/g, ''))} maxLength={4} />
+              </View>
+              <GradientButton label={t('loginWithPinBtn')} iconRight="arrow-forward" gradient={actionGradient} loading={loading} onPress={loginWithPin} style={{ marginTop: 14 }} />
+              <TouchableOpacity style={styles.forgotBtn} onPress={() => { setName(''); goTo('forgot'); }}>
+                <Text style={styles.forgotText}>{t('forgotPin')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.backBtn} onPress={() => goTo('phone')}>
+                <Text style={styles.backText}>← {t('back')}</Text>
+              </TouchableOpacity>
+            </>
+          )}
+
+          {step === 'forgot' && (
+            <>
+              {account?.name ? (
+                <>
+                  <Text style={styles.label}>{t('registeredName')}</Text>
+                  <View style={styles.fieldBox}>
+                    <TextInput style={styles.input} placeholder={t('registeredNamePh')} placeholderTextColor="#9AA69D" value={name} onChangeText={setName} autoCapitalize="words" />
+                  </View>
+                </>
               ) : null}
-              <Text style={styles.label}>{t('otpCode')}</Text>
+
+              <Text style={styles.label}>{t('newPin')}</Text>
               <View style={styles.fieldBox}>
-                <TextInput style={styles.input} placeholder={t('otpCode')} placeholderTextColor="#9AA69D" keyboardType="number-pad" value={code} onChangeText={setCode} maxLength={6} />
+                <TextInput style={styles.input} placeholder="••••" placeholderTextColor="#9AA69D" keyboardType="number-pad" secureTextEntry value={pin} onChangeText={v => setPin(v.replace(/\D/g, ''))} maxLength={4} />
               </View>
-              <Text style={styles.label}>{t('nameOptional')}</Text>
+
+              <Text style={styles.label}>{t('confirmPin')}</Text>
               <View style={styles.fieldBox}>
-                <TextInput style={styles.input} placeholder={t('nameOptional')} placeholderTextColor="#9AA69D" value={name} onChangeText={setName} />
+                <TextInput style={styles.input} placeholder="••••" placeholderTextColor="#9AA69D" keyboardType="number-pad" secureTextEntry value={confirmPin} onChangeText={v => setConfirmPin(v.replace(/\D/g, ''))} maxLength={4} />
               </View>
-              <GradientButton label={t('verify')} iconRight="arrow-forward" gradient={actionGradient} loading={loading} onPress={verify} style={{ marginTop: 14 }} />
-              <TouchableOpacity style={styles.backBtn} onPress={() => setStep('phone')}>
+
+              <GradientButton label={t('resetPin')} iconRight="arrow-forward" gradient={actionGradient} loading={loading} onPress={resetPin} style={{ marginTop: 14 }} />
+              <TouchableOpacity style={styles.backBtn} onPress={() => goTo('pin')}>
                 <Text style={styles.backText}>← {t('back')}</Text>
               </TouchableOpacity>
             </>
@@ -113,9 +220,10 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   hero: { padding: 20, paddingTop: 48, paddingBottom: 46, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, alignItems: 'center' },
   logoWrap: {
-    width: 104, height: 104, borderRadius: 52, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center',
-    marginBottom: 10, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10, elevation: 4,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 10,
+    shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 5,
   },
+  logoImg: { borderRadius: 24, backgroundColor: '#fff' },
   heroTitle: { fontSize: 21, fontWeight: '900', color: '#fff', marginTop: 12, textAlign: 'center' },
   heroSub: { fontSize: 12.5, color: 'rgba(255,255,255,0.92)', marginTop: 4, textAlign: 'center', fontWeight: '600' },
   card: {
@@ -140,11 +248,8 @@ const styles = StyleSheet.create({
   },
   prefix: { fontWeight: '900', color: colors.muted, marginRight: 8, fontSize: 13.5 },
   input: { flex: 1, fontSize: 14, color: colors.ink },
-  devPill: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: colors.greenSoft,
-    borderRadius: 10, paddingVertical: 8, marginBottom: 4,
-  },
-  dev: { color: colors.greenDeep, fontWeight: '800', fontSize: 12.5 },
-  backBtn: { marginTop: 12, alignItems: 'center' },
+  forgotBtn: { marginTop: 12, alignItems: 'center' },
+  forgotText: { color: colors.orange, fontWeight: '800', fontSize: 12.5 },
+  backBtn: { marginTop: 10, alignItems: 'center' },
   backText: { color: colors.muted, fontWeight: '800', fontSize: 12.5 },
 });

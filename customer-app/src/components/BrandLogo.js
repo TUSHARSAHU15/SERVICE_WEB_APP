@@ -6,7 +6,7 @@ export function BrandMark({ size = 36, style }) {
   return (
     <Image
       source={require('../../assets/logo.png')}
-      style={[{ width: size, height: size }, style]}
+      style={[{ width: size, height: size, borderRadius: Math.round(size * 0.22) }, style]}
       resizeMode="contain"
     />
   );
