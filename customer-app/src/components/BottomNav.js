@@ -1,9 +1,36 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, Animated, Easing, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme';
 import { useLang } from '../i18n';
 import { useAuth } from '../../App';
+import { PressScale, Reveal } from './Anim';
+
+const NATIVE = Platform.OS !== 'web';
+
+function NavItem({ item, isActive, onPress }) {
+  const bounce = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (isActive) {
+      bounce.setValue(0);
+      Animated.spring(bounce, { toValue: 1, speed: 18, bounciness: 12, useNativeDriver: NATIVE }).start();
+    }
+  }, [isActive]);
+
+  const scale = bounce.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] });
+  const lift = bounce.interpolate({ inputRange: [0, 1], outputRange: [0, -3] });
+
+  return (
+    <PressScale style={styles.item} onPress={onPress} activeScale={0.9}>
+      <Animated.View style={{ alignItems: 'center', transform: [{ scale }, { translateY: lift }] }}>
+        <Ionicons name={isActive ? item.icon : item.icon + '-outline'} size={22} color={isActive ? colors.orange : '#8A948D'} />
+      </Animated.View>
+      <Text style={[styles.label, isActive && styles.labelActive]}>{item.label}</Text>
+      <Animated.View style={[styles.dot, { opacity: isActive ? bounce : 0, transform: [{ scale: bounce }] }]} />
+    </PressScale>
+  );
+}
 
 export default function BottomNav({ navigation, active, owner = false }) {
   const { t } = useLang();
@@ -24,23 +51,18 @@ export default function BottomNav({ navigation, active, owner = false }) {
       ];
 
   return (
-    <View style={styles.wrap}>
+    <Reveal from="down" delay={60} duration={360} style={styles.wrap}>
       <View style={styles.bar}>
-        {items.map(item => {
-          const isActive = active === item.key;
-          return (
-            <TouchableOpacity
-              key={item.key}
-              style={styles.item}
-              onPress={() => navigation.navigate(item.screen, item.key === 'bookings' && isOwner ? {} : undefined)}
-            >
-              <Ionicons name={isActive ? item.icon : item.icon + '-outline'} size={22} color={isActive ? colors.orange : '#8A948D'} />
-              <Text style={[styles.label, isActive && styles.labelActive]}>{item.label}</Text>
-            </TouchableOpacity>
-          );
-        })}
+        {items.map(item => (
+          <NavItem
+            key={item.key}
+            item={item}
+            isActive={active === item.key}
+            onPress={() => navigation.navigate(item.screen, item.key === 'bookings' && isOwner ? {} : undefined)}
+          />
+        ))}
       </View>
-    </View>
+    </Reveal>
   );
 }
 
@@ -60,7 +82,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 4,
   },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, height: '100%' },
   label: { fontSize: 10.5, fontWeight: '700', color: '#8A948D' },
-  labelActive: { color: colors.orange },
+  labelActive: { color: colors.orange, fontWeight: '900' },
+  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.orange, position: 'absolute', bottom: 6 },
 });

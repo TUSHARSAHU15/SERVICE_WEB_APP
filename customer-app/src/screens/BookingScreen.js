@@ -7,6 +7,7 @@ import { colors, brandGradient, greenGradient, orangeGradient } from '../theme';
 import ScreenHeader from '../components/ScreenHeader';
 import { GradientButton, InfoStrip } from '../components/UI';
 import { toneAt, serviceIcon } from '../icons';
+import { Reveal, PressScale } from '../components/Anim';
 
 function ymd(d) {
   const y = d.getFullYear();
@@ -123,25 +124,29 @@ export default function BookingScreen({ route, navigation }) {
       <ScreenHeader navigation={navigation} brand gradient={brandGradient} onBack={handleBack} />
 
       <View style={styles.progressRow}>
-        {[0, 1, 2].map(i => (
-          <View key={i} style={[styles.progressBar, i <= stepIndex ? styles.progressBarActive : null]} />
-        ))}
+        {[0, 1, 2].map(i => {
+          const on = i <= stepIndex;
+          return (
+            <Reveal key={`${i}-${on}`} from="fade" duration={320} style={[styles.progressBar, on ? styles.progressBarActive : null]} />
+          );
+        })}
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
         {loading ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.orange} /> : null}
 
         {!loading && step === 'services' ? (
-          <View>
+          <Reveal key="services" from="right" duration={380}>
             <Text style={styles.h1}>{t('selectServicesTitle', { shop: shopName })}</Text>
             <Text style={styles.sub}>{t('selectServicesSub')}</Text>
 
             {services.length === 0 ? (
               <View style={styles.emptyBox}><Text style={styles.emptyText}>{t('noServices')}</Text></View>
-            ) : services.map(s => {
+            ) : services.map((s, i) => {
               const checked = selectedIds.includes(s.id);
               return (
-                <TouchableOpacity key={s.id} style={styles.svcRow} activeOpacity={0.8} onPress={() => toggleService(s.id)}>
+                <Reveal key={s.id} delay={80 + Math.min(i, 6) * 55} from="up">
+                <PressScale style={styles.svcRow} activeScale={0.98} onPress={() => toggleService(s.id)}>
                   <View style={[styles.checkbox, checked && styles.checkboxOn]}>
                     {checked ? <Ionicons name="checkmark" size={16} color="#fff" /> : null}
                   </View>
@@ -150,11 +155,12 @@ export default function BookingScreen({ route, navigation }) {
                     <Text style={styles.svcRowDur}>{s.durationMin || 30} {t('min')}</Text>
                   </View>
                   <Text style={styles.svcRowPrice}>₹ {Number(s.price) % 1 === 0 ? Number(s.price) : Number(s.price).toFixed(2)}</Text>
-                </TouchableOpacity>
+                </PressScale>
+                </Reveal>
               );
             })}
 
-            <View style={styles.totalCard}>
+            <Reveal delay={180} from="up" style={styles.totalCard}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.totalLabel}>{t('totalLabel')}</Text>
                 <Text style={styles.totalNames} numberOfLines={2}>
@@ -162,9 +168,9 @@ export default function BookingScreen({ route, navigation }) {
                 </Text>
               </View>
               <Text style={styles.totalAmount}>₹ {subtotal}</Text>
-            </View>
+            </Reveal>
 
-            <View style={styles.notesBox}>
+            <Reveal delay={240} from="up" style={styles.notesBox}>
               <Ionicons name="create-outline" size={18} color="#7F8B84" />
               <TextInput
                 style={styles.notesInput}
@@ -174,8 +180,9 @@ export default function BookingScreen({ route, navigation }) {
                 placeholderTextColor="#8B978E"
                 multiline={false}
               />
-            </View>
+            </Reveal>
 
+            <Reveal delay={300} from="up">
             <GradientButton
               label={t('next')}
               iconRight="arrow-forward"
@@ -184,11 +191,12 @@ export default function BookingScreen({ route, navigation }) {
               onPress={() => setStep('schedule')}
               style={{ marginTop: 14 }}
             />
-          </View>
+            </Reveal>
+          </Reveal>
         ) : null}
 
         {!loading && step === 'schedule' ? (
-          <View>
+          <Reveal key="schedule" from="right" duration={380}>
             <Text style={styles.h1}>{t('chooseDateTitle')}</Text>
             <Text style={styles.sub}>{t('chooseDateSub')}</Text>
 
@@ -220,13 +228,15 @@ export default function BookingScreen({ route, navigation }) {
               <View style={styles.emptyBox}><Text style={styles.emptyText}>{t('noSlots')}</Text></View>
             ) : (
               <View style={styles.slotGrid}>
-                {availableSlots.map(s => {
+                {availableSlots.map((s, i) => {
                   const active = slotId === s.id;
                   return (
-                    <TouchableOpacity key={s.id} style={[styles.slotChip, active && styles.slotChipActive]} onPress={() => setSlotId(s.id)}>
+                    <Reveal key={s.id} delay={Math.min(i, 12) * 35} from="zoom" style={styles.slotWrap}>
+                    <PressScale style={[styles.slotChip, active && styles.slotChipActive]} activeScale={0.93} onPress={() => setSlotId(s.id)}>
                       <Text style={[styles.slotText, active && styles.dayTextLight]}>{formatTime(s.startTime)}</Text>
                       {active ? <Ionicons name="checkmark" size={13} color="#fff" /> : null}
-                    </TouchableOpacity>
+                    </PressScale>
+                    </Reveal>
                   );
                 })}
               </View>
@@ -240,14 +250,14 @@ export default function BookingScreen({ route, navigation }) {
               onPress={() => setStep('confirm')}
               style={{ marginTop: 18 }}
             />
-          </View>
+          </Reveal>
         ) : null}
 
         {!loading && step === 'confirm' ? (
-          <View>
+          <Reveal key="confirm" from="right" duration={380}>
             <Text style={styles.h1}>{t('bookingDetails')}</Text>
 
-            <View style={styles.shopCard}>
+            <Reveal delay={80} from="up" style={styles.shopCard}>
               <View style={[styles.shopIco, { backgroundColor: toneAt(0).circleBg }]}>
                 <Ionicons name={serviceIcon(shop?.category) || 'construct'} size={22} color={toneAt(0).ico} />
               </View>
@@ -265,9 +275,9 @@ export default function BookingScreen({ route, navigation }) {
                   </View>
                 ) : null}
               </View>
-            </View>
+            </Reveal>
 
-            <View style={styles.serviceCard}>
+            <Reveal delay={140} from="up" style={styles.serviceCard}>
               <View style={styles.serviceCardHead}>
                 <View style={styles.serviceCardIco}>
                   <Ionicons name="construct" size={16} color="#fff" />
@@ -287,9 +297,9 @@ export default function BookingScreen({ route, navigation }) {
                   <Text style={styles.serviceMetaText}>{formatTime(selectedSlot?.startTime)}</Text>
                 </View>
               </View>
-            </View>
+            </Reveal>
 
-            <View style={styles.billCard}>
+            <Reveal delay={200} from="up" style={styles.billCard}>
               <Text style={styles.billTitle}>{t('billDetails')}</Text>
               <View style={styles.billRow}>
                 <Text style={styles.billLabel}>{t('serviceFee')}</Text>
@@ -329,8 +339,9 @@ export default function BookingScreen({ route, navigation }) {
                 <Text style={styles.totalPayable}>{t('totalPayable')}</Text>
                 <Text style={styles.totalBig}>₹{subtotal}</Text>
               </View>
-            </View>
+            </Reveal>
 
+            <Reveal delay={260} from="up">
             <GradientButton
               label={t('bookNow')}
               gradient={orangeGradient}
@@ -338,13 +349,16 @@ export default function BookingScreen({ route, navigation }) {
               onPress={book}
               style={{ marginTop: 14 }}
             />
+            </Reveal>
 
-            <View style={styles.noteRow}>
+            <Reveal delay={320} from="up" style={styles.noteRow}>
               <Ionicons name="shield-checkmark" size={14} color={colors.green} />
               <Text style={styles.noteText}>{t('securePay')}</Text>
-            </View>
-            <InfoStrip icon="lock-closed" text={t('rateClear')} tone="orange" style={{ marginTop: 10 }} />
-          </View>
+            </Reveal>
+            <Reveal delay={360} from="up">
+              <InfoStrip icon="lock-closed" text={t('rateClear')} tone="orange" style={{ marginTop: 10 }} />
+            </Reveal>
+          </Reveal>
         ) : null}
       </ScrollView>
     </View>
@@ -394,8 +408,9 @@ const styles = StyleSheet.create({
   daySub: { fontSize: 9, fontWeight: '700', color: colors.green, marginTop: 1 },
   dayTextLight: { color: '#fff' },
   slotGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  slotWrap: { width: '31.5%' },
   slotChip: {
-    width: '31.5%', paddingVertical: 11, borderRadius: 12, borderWidth: 1.4, borderColor: colors.line,
+    width: '100%', paddingVertical: 11, borderRadius: 12, borderWidth: 1.4, borderColor: colors.line,
     backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4,
   },
   slotChipActive: { backgroundColor: colors.orange, borderColor: colors.orange },

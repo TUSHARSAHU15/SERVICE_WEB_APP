@@ -9,6 +9,7 @@ import ScreenHeader from '../components/ScreenHeader';
 import BottomNav from '../components/BottomNav';
 import { Avatar } from '../components/UI';
 import { toneAt } from '../icons';
+import { Reveal, PressScale } from '../components/Anim';
 
 export default function ChatListScreen({ navigation }) {
   const { t } = useLang();
@@ -47,23 +48,27 @@ export default function ChatListScreen({ navigation }) {
               ? (item.customer?.name || t('customerLabel'))
               : (item.shop?.name || 'Shop');
             return (
-              <TouchableOpacity style={styles.card} activeOpacity={0.8} onPress={() => navigation.navigate('Chat', { chatId: item.id, title: name })}>
+              <Reveal delay={Math.min(index, 7) * 60} from="up">
+              <PressScale style={styles.card} activeScale={0.98} onPress={() => navigation.navigate('Chat', { chatId: item.id, title: name })}>
                 <Avatar name={name} size={46} bg={tone.circleBg} color={tone.ico} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.title} numberOfLines={1}>{name}</Text>
                   <Text style={styles.meta} numberOfLines={1}>{preview}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color="#B4BDB6" />
-              </TouchableOpacity>
+              </PressScale>
+              </Reveal>
             );
           }}
           ListEmptyComponent={
+            <Reveal from="zoom">
             <View style={styles.emptyCard}>
               <View style={styles.emptyIco}>
                 <Ionicons name="chatbubbles-outline" size={28} color={colors.orange} />
               </View>
               <Text style={styles.emptyTitle}>{t('noChats')}</Text>
             </View>
+            </Reveal>
           }
         />
       )}

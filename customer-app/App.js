@@ -2,10 +2,12 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { LanguageProvider } from './src/i18n';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { ActivityIndicator, View } from 'react-native';
+import { View, Text } from 'react-native';
 import { loadToken, getToken, setToken, api } from './src/api';
 import { saveLocation } from './src/location';
 import { colors } from './src/theme';
+import { BrandMark, Wordmark } from './src/components/BrandLogo';
+import { Pulse, Reveal } from './src/components/Anim';
 
 import LoginScreen from './src/screens/LoginScreen';
 import HomeScreen from './src/screens/HomeScreen';
@@ -63,7 +65,17 @@ export default function App() {
   if (loading) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cream }}>
-        <ActivityIndicator size="large" color={colors.orange} />
+        <Reveal from="zoom" duration={520}>
+          <Pulse min={0.95} max={1.05}>
+            <BrandMark size={96} style={{ borderRadius: 24, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 14, elevation: 5 }} />
+          </Pulse>
+        </Reveal>
+        <Reveal delay={180} from="up" style={{ marginTop: 16 }}>
+          <Wordmark size={28} />
+        </Reveal>
+        <Reveal delay={320} from="up">
+          <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '700', marginTop: 6, letterSpacing: 0.4 }}>Loading…</Text>
+        </Reveal>
       </View>
     );
   }
@@ -72,7 +84,15 @@ export default function App() {
     <LanguageProvider>
       <AuthContext.Provider value={auth}>
         <NavigationContainer>
-          <Stack.Navigator screenOptions={{ headerShown: false }}>
+          <Stack.Navigator
+            screenOptions={{
+              headerShown: false,
+              animation: 'slide_from_right',
+              animationDuration: 300,
+              gestureEnabled: true,
+              contentStyle: { backgroundColor: colors.cream },
+            }}
+          >
             {user ? (user.role === 'OWNER' ? (
               user.kyc?.status === 'APPROVED' ? (
                 <>
@@ -100,7 +120,7 @@ export default function App() {
                 <Stack.Screen name="Profile" component={ProfileScreen} />
               </>
             )) : (
-              <Stack.Screen name="Login" component={LoginScreen} />
+              <Stack.Screen name="Login" component={LoginScreen} options={{ animation: 'fade', animationDuration: 420 }} />
             )}
           </Stack.Navigator>
         </NavigationContainer>

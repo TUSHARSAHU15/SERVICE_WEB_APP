@@ -6,6 +6,7 @@ import { useLang } from '../../i18n';
 import { colors, greenGradient, orangeGradient } from '../../theme';
 import ScreenHeader from '../../components/ScreenHeader';
 import { GradientButton, StatusPill } from '../../components/UI';
+import { Reveal, PressScale } from '../../components/Anim';
 
 export default function OwnerShopsScreen({ navigation }) {
   const { t } = useLang();
@@ -50,7 +51,7 @@ export default function OwnerShopsScreen({ navigation }) {
           style={{ marginBottom: 12 }}
         />
         {showForm && (
-          <View style={styles.form}>
+          <Reveal from="up" duration={380} style={styles.form}>
             <Text style={styles.label}>{t('shopName')}</Text>
             <TextInput style={styles.input} placeholder={t('shopName')} placeholderTextColor="#9AA69D" value={name} onChangeText={setName} />
             <Text style={styles.label}>{t('category')}</Text>
@@ -64,11 +65,12 @@ export default function OwnerShopsScreen({ navigation }) {
             <Text style={styles.label}>{t('address')}</Text>
             <TextInput style={styles.input} placeholder={t('address')} placeholderTextColor="#9AA69D" value={address} onChangeText={setAddress} />
             <GradientButton label={t('create')} icon="checkmark" gradient={orangeGradient} onPress={createShop} style={{ marginTop: 6 }} />
-          </View>
+          </Reveal>
         )}
         {loading ? <ActivityIndicator style={{ marginTop: 20 }} color={colors.orange} /> : null}
-        {!loading && shops.map(shop => (
-          <View key={shop.id} style={styles.card}>
+        {!loading && shops.map((shop, index) => (
+          <Reveal key={shop.id} delay={Math.min(index, 6) * 65} from="up">
+          <View style={styles.card}>
             <View style={styles.cardHead}>
               <View style={styles.shopIco}><Ionicons name="storefront" size={19} color={colors.orange} /></View>
               <View style={{ flex: 1 }}>
@@ -92,9 +94,10 @@ export default function OwnerShopsScreen({ navigation }) {
               </TouchableOpacity>
             </View>
           </View>
+          </Reveal>
         ))}
         {!loading && shops.length === 0 && (
-          <View style={styles.emptyCard}><Text style={styles.meta}>{t('noShopsYet')}</Text></View>
+          <Reveal from="zoom"><View style={styles.emptyCard}><Text style={styles.meta}>{t('noShopsYet')}</Text></View></Reveal>
         )}
       </ScrollView>
     </View>

@@ -8,6 +8,7 @@ import { useLang } from '../i18n';
 import { colors, greenGradient, orangeGradient } from '../theme';
 import ScreenHeader from '../components/ScreenHeader';
 import { GradientButton, OutlineButton, InfoStrip } from '../components/UI';
+import { Reveal, PressScale, Pulse } from '../components/Anim';
 
 const DOC_TYPES = [
   { key: 'PAN', labelKey: 'docPan' },
@@ -142,10 +143,12 @@ export default function KycScreen({ navigation }) {
       ) : (
         <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 28 }} showsVerticalScrollIndicator={false}>
           {status === 'PENDING' && (
-            <View style={styles.statusCard}>
-              <View style={[styles.statusIco, { backgroundColor: colors.orangeSoft }]}>
-                <Ionicons name="hourglass-outline" size={26} color={colors.orange} />
-              </View>
+            <Reveal from="zoom" duration={460} style={styles.statusCard}>
+              <Pulse min={0.95} max={1.05} duration={1300}>
+                <View style={[styles.statusIco, { backgroundColor: colors.orangeSoft }]}>
+                  <Ionicons name="hourglass-outline" size={26} color={colors.orange} />
+                </View>
+              </Pulse>
               <Text style={styles.statusTitle}>{t('kycPendingTitle')}</Text>
               <Text style={styles.statusMsg}>{t('kycPendingMsg')}</Text>
               <View style={styles.detailRow}>
@@ -161,11 +164,11 @@ export default function KycScreen({ navigation }) {
                 {kyc.selfieUrl ? <Image source={{ uri: fileUrl(kyc.selfieUrl) }} style={styles.thumb} /> : null}
               </View>
               <OutlineButton label={t('kycRefresh')} icon="refresh" color={colors.green} onPress={load} style={{ marginTop: 12, alignSelf: 'stretch' }} />
-            </View>
+            </Reveal>
           )}
 
           {status === 'REJECTED' && (
-            <View style={[styles.statusCard, { borderColor: '#F3C4C2', backgroundColor: '#FFF7F7' }]}>
+            <Reveal from="up" duration={420} style={[styles.statusCard, { borderColor: '#F3C4C2', backgroundColor: '#FFF7F7' }]}>
               <View style={[styles.statusIco, { backgroundColor: '#FDECEC' }]}>
                 <Ionicons name="close-circle-outline" size={28} color={colors.red} />
               </View>
@@ -174,7 +177,7 @@ export default function KycScreen({ navigation }) {
                 <Text style={styles.statusMsg}>{t('kycRejectedReason')}: {kyc.rejectionReason}</Text>
               ) : null}
               <Text style={styles.statusMsg}>{t('kycRejectedMsg')}</Text>
-            </View>
+            </Reveal>
           )}
 
           {showForm && (
@@ -183,7 +186,7 @@ export default function KycScreen({ navigation }) {
                 <InfoStrip icon="shield-checkmark-outline" tone="orange" text={t('kycIntro')} style={{ marginBottom: 12 }} />
               ) : null}
 
-              <View style={styles.card}>
+              <Reveal delay={80} from="up" style={styles.card}>
                 <Text style={styles.cardTitle}>{t('kycBasicDetails')}</Text>
                 <Text style={styles.label}>{t('kycFullName')}</Text>
                 <TextInput style={styles.input} value={fullName} onChangeText={setFullName} placeholder={t('yourName')} placeholderTextColor="#9AA69D" />
@@ -199,9 +202,9 @@ export default function KycScreen({ navigation }) {
 
                 <Text style={styles.label}>{t('kycCity')}</Text>
                 <TextInput style={styles.input} value={city} onChangeText={setCity} placeholder={t('kycCityPh')} placeholderTextColor="#9AA69D" />
-              </View>
+              </Reveal>
 
-              <View style={styles.card}>
+              <Reveal delay={160} from="up" style={styles.card}>
                 <Text style={styles.cardTitle}>{t('kycDocDetails')}</Text>
                 <Text style={styles.label}>{t('kycDocType')}</Text>
                 <View style={styles.chipRow}>
@@ -225,9 +228,9 @@ export default function KycScreen({ navigation }) {
                   autoCapitalize="characters"
                   autoCorrect={false}
                 />
-              </View>
+              </Reveal>
 
-              <View style={styles.card}>
+              <Reveal delay={240} from="up" style={styles.card}>
                 <Text style={styles.cardTitle}>{t('kycUploadsTitle')}</Text>
 
                 <Text style={styles.label}>{t('kycDocPhoto')}</Text>
@@ -263,8 +266,9 @@ export default function KycScreen({ navigation }) {
                     <Text style={styles.uploadHint}>{t('kycSelfieHint')}</Text>
                   </TouchableOpacity>
                 )}
-              </View>
+              </Reveal>
 
+              <Reveal delay={320} from="up">
               <GradientButton
                 label={status === 'REJECTED' ? t('kycResubmitBtn') : t('kycSubmit')}
                 icon="shield-checkmark"
@@ -273,6 +277,7 @@ export default function KycScreen({ navigation }) {
                 onPress={submit}
                 style={{ marginTop: 2 }}
               />
+              </Reveal>
 
               {status === 'REJECTED' ? (
                 <OutlineButton label={t('cancel')} color={colors.muted} onPress={() => { setEditing(false); setDocAsset(null); setSelfieAsset(null); }} style={{ marginTop: 10 }} />

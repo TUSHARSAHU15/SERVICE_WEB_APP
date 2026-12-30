@@ -6,6 +6,7 @@ import { useLang } from '../../i18n';
 import { colors, greenGradient, orangeGradient } from '../../theme';
 import ScreenHeader from '../../components/ScreenHeader';
 import { GradientButton } from '../../components/UI';
+import { Reveal, PressScale } from '../../components/Anim';
 
 export default function OwnerSlotsScreen({ route, navigation }) {
   const { t } = useLang();
@@ -41,7 +42,7 @@ export default function OwnerSlotsScreen({ route, navigation }) {
     <View style={styles.container}>
       <ScreenHeader navigation={navigation} title={t('slots')} subtitle={shopName} />
       <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
-        <View style={styles.card}>
+        <Reveal from="up" style={styles.card}>
           <Text style={styles.label}>{t('dateLabel')}</Text>
           <View style={styles.dateRow}>
             <Ionicons name="calendar" size={17} color={colors.orange} />
@@ -57,21 +58,23 @@ export default function OwnerSlotsScreen({ route, navigation }) {
               <Text style={[styles.holidayText, { color: colors.greenDeep }]}>{t('clearHoliday')}</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </Reveal>
 
         {loading ? <ActivityIndicator style={{ marginTop: 20 }} color={colors.orange} /> : (
           <View style={styles.grid}>
-            {slots.map(s => (
-              <TouchableOpacity
-                key={s.id}
+            {slots.map((s, i) => (
+              <Reveal key={s.id} delay={Math.min(i, 12) * 35} from="zoom" style={styles.slotWrap}>
+              <PressScale
                 style={[styles.slot, !s.isAvailable && styles.slotOff, s.isBooked && styles.slotBooked]}
+                activeScale={0.93}
                 onPress={() => !s.isBooked && toggle(s)}
               >
                 <Text style={styles.slotText}>{s.startTime}</Text>
                 <Text style={[styles.slotSub, s.isBooked && { color: colors.greenDeep }, !s.isAvailable && { color: colors.red }]}>
                   {s.isBooked ? t('booked') : s.isAvailable ? t('open') : t('closed')}
                 </Text>
-              </TouchableOpacity>
+              </PressScale>
+              </Reveal>
             ))}
           </View>
         )}
@@ -93,7 +96,8 @@ const styles = StyleSheet.create({
   holidayBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: '#FFF6F6', borderWidth: 1.2, borderColor: '#F0C3C1', paddingVertical: 9, borderRadius: 10 },
   holidayText: { fontSize: 11.5, fontWeight: '800' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  slot: { width: '31.5%', paddingVertical: 10, borderWidth: 1.4, borderColor: colors.line, borderRadius: 12, alignItems: 'center', backgroundColor: '#fff' },
+  slotWrap: { width: '31.5%' },
+  slot: { width: '100%', paddingVertical: 10, borderWidth: 1.4, borderColor: colors.line, borderRadius: 12, alignItems: 'center', backgroundColor: '#fff' },
   slotOff: { backgroundColor: '#FFF3F3', borderColor: '#F0C3C1' },
   slotBooked: { backgroundColor: '#EAF6EA', borderColor: '#C4E0BE' },
   slotText: { fontWeight: '800', color: colors.ink, fontSize: 12.5 },

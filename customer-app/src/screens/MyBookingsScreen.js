@@ -7,6 +7,7 @@ import { colors } from '../theme';
 import ScreenHeader from '../components/ScreenHeader';
 import BottomNav from '../components/BottomNav';
 import { StatusPill } from '../components/UI';
+import { Reveal, PressScale } from '../components/Anim';
 import { toneAt, serviceIcon } from '../icons';
 
 function formatTime(str) {
@@ -63,6 +64,7 @@ export default function MyBookingsScreen({ navigation }) {
     const names = (b.services || []).map(x => x.service?.name).filter(Boolean).join(', ');
     const canCancel = ['PENDING', 'ACCEPTED', 'CONFIRMED'].includes(b.status);
     return (
+      <Reveal delay={Math.min(index, 7) * 70} from="up">
       <View style={styles.card}>
         <View style={styles.cardHead}>
           <View style={[styles.shopIco, { backgroundColor: tone.circleBg }]}>
@@ -120,6 +122,7 @@ export default function MyBookingsScreen({ navigation }) {
           </View>
         ) : null}
       </View>
+      </Reveal>
     );
   }
 
@@ -135,6 +138,7 @@ export default function MyBookingsScreen({ navigation }) {
           keyExtractor={b => b.id}
           renderItem={renderItem}
           ListEmptyComponent={
+            <Reveal from="zoom">
             <View style={styles.emptyCard}>
               <View style={styles.emptyIco}>
                 <Ionicons name="calendar-outline" size={28} color={colors.orange} />
@@ -142,6 +146,7 @@ export default function MyBookingsScreen({ navigation }) {
               <Text style={styles.emptyTitle}>{t('noBookings')}</Text>
               <Text style={styles.emptyHint}>{t('noBookingsHint')}</Text>
             </View>
+            </Reveal>
           }
         />
       )}

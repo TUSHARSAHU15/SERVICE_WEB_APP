@@ -8,6 +8,7 @@ import { useLang } from '../i18n';
 import { colors, brandGradient, greenGradient } from '../theme';
 import { BrandMark, Wordmark } from '../components/BrandLogo';
 import { GradientButton } from '../components/UI';
+import { Reveal, Pulse, PressScale } from '../components/Anim';
 
 const PIN_RE = /^\d{4}$/;
 
@@ -111,15 +112,26 @@ export default function LoginScreen() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.cream }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{ paddingBottom: 30 }} showsVerticalScrollIndicator={false}>
         <LinearGradient colors={heroGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-          <View style={styles.logoWrap}>
-            <BrandMark size={104} style={styles.logoImg} />
-          </View>
-          <Wordmark size={27} light />
-          <Text style={styles.heroTitle}>{isOwner ? `${t('providerHeroTitle')} ${t('providerHeroTitle2')}` : `${t('heroTitle')} ${t('heroTitle2')}`}</Text>
-          <Text style={styles.heroSub}>{isOwner ? t('providerHeroSub') : t('verifiedMistri')}</Text>
+          <Reveal from="zoom" duration={600}>
+            <Pulse min={0.97} max={1.03} duration={1500}>
+              <View style={styles.logoWrap}>
+                <BrandMark size={104} style={styles.logoImg} />
+              </View>
+            </Pulse>
+          </Reveal>
+          <Reveal delay={140} from="up">
+            <Wordmark size={27} light />
+          </Reveal>
+          <Reveal delay={240} from="up">
+            <Text style={styles.heroTitle}>{isOwner ? `${t('providerHeroTitle')} ${t('providerHeroTitle2')}` : `${t('heroTitle')} ${t('heroTitle2')}`}</Text>
+          </Reveal>
+          <Reveal delay={330} from="up">
+            <Text style={styles.heroSub}>{isOwner ? t('providerHeroSub') : t('verifiedMistri')}</Text>
+          </Reveal>
         </LinearGradient>
 
-        <View style={styles.card}>
+        <Reveal delay={220} duration={520} from="up" style={styles.card}>
+          <Reveal key={step} from="right" duration={380}>
           <Text style={styles.cardTitle}>{titles[step]}</Text>
           <Text style={styles.cardSub}>{subs[step]}</Text>
 
@@ -128,10 +140,10 @@ export default function LoginScreen() {
               <Text style={styles.label}>{t('signInAs')}</Text>
               <View style={styles.roleRow}>
                 {['customer', 'owner'].map(r => (
-                  <TouchableOpacity key={r} style={[styles.roleBtn, role === r && (r === 'owner' ? styles.roleBtnOwner : styles.roleBtnActive)]} onPress={() => setRole(r)}>
+                  <PressScale key={r} style={[styles.roleBtn, role === r && (r === 'owner' ? styles.roleBtnOwner : styles.roleBtnActive)]} onPress={() => setRole(r)} activeScale={0.95}>
                     <Ionicons name={r === 'customer' ? 'person-outline' : 'construct-outline'} size={17} color={role === r ? '#fff' : colors.muted} />
                     <Text style={[styles.roleText, role === r && styles.roleTextActive]}>{r === 'customer' ? t('customer') : t('provider')}</Text>
-                  </TouchableOpacity>
+                  </PressScale>
                 ))}
               </View>
 
@@ -211,7 +223,8 @@ export default function LoginScreen() {
               </TouchableOpacity>
             </>
           )}
-        </View>
+          </Reveal>
+        </Reveal>
       </ScrollView>
     </KeyboardAvoidingView>
   );

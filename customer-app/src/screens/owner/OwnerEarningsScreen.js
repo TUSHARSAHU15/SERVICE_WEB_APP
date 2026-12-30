@@ -8,6 +8,7 @@ import { colors, greenGradient } from '../../theme';
 import ScreenHeader from '../../components/ScreenHeader';
 import BottomNav from '../../components/BottomNav';
 import { StatusPill } from '../../components/UI';
+import { Reveal, Pulse } from '../../components/Anim';
 
 export default function OwnerEarningsScreen({ navigation }) {
   const { t } = useLang();
@@ -29,10 +30,13 @@ export default function OwnerEarningsScreen({ navigation }) {
         <ActivityIndicator style={{ marginTop: 40 }} color={colors.orange} />
       ) : (
         <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
+          <Reveal from="zoom" duration={500}>
           <LinearGradient colors={greenGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.heroCard}>
             <View style={styles.heroTop}>
               <Text style={styles.heroLabel}>{t('earnings')}</Text>
-              <View style={styles.heroIco}><Ionicons name="wallet" size={18} color="#fff" /></View>
+              <Pulse min={0.94} max={1.06} duration={1400}>
+                <View style={styles.heroIco}><Ionicons name="wallet" size={18} color="#fff" /></View>
+              </Pulse>
             </View>
             <Text style={styles.heroAmount}>₹{data?.totalEarnings ?? 0}</Text>
             <View style={styles.heroBottom}>
@@ -40,8 +44,9 @@ export default function OwnerEarningsScreen({ navigation }) {
               <Text style={styles.heroSub}>{t('bookings')}: {data?.totalBookings ?? 0}</Text>
             </View>
           </LinearGradient>
+          </Reveal>
 
-          <View style={styles.stats}>
+          <Reveal delay={120} from="up" style={styles.stats}>
             <View style={styles.stat}>
               <View style={[styles.statIco, { backgroundColor: colors.orangeSoft }]}><Ionicons name="calendar" size={17} color={colors.orange} /></View>
               <Text style={styles.statVal}>{data?.todayBookings ?? 0}</Text>
@@ -52,13 +57,14 @@ export default function OwnerEarningsScreen({ navigation }) {
               <Text style={styles.statVal}>₹{data?.todayEarnings ?? 0}</Text>
               <Text style={styles.statLabel}>{t('today')} {t('earnings')}</Text>
             </View>
-          </View>
+          </Reveal>
 
-          <Text style={styles.section}>{t('recent')}</Text>
+          <Reveal delay={200} from="up"><Text style={styles.section}>{t('recent')}</Text></Reveal>
           {(data?.bookingWise || []).length === 0 ? (
-            <View style={styles.emptyCard}><Text style={styles.emptyText}>{t('noData')}</Text></View>
-          ) : (data?.bookingWise || []).map(b => (
-            <View key={b.id} style={styles.row}>
+            <Reveal from="zoom"><View style={styles.emptyCard}><Text style={styles.emptyText}>{t('noData')}</Text></View></Reveal>
+          ) : (data?.bookingWise || []).map((b, i) => (
+            <Reveal key={b.id} delay={240 + Math.min(i, 7) * 55} from="up">
+            <View style={styles.row}>
               <View style={[styles.rowIco, { backgroundColor: colors.orangeSoft }]}>
                 <Ionicons name="receipt-outline" size={17} color={colors.orange} />
               </View>
@@ -70,6 +76,7 @@ export default function OwnerEarningsScreen({ navigation }) {
               </View>
               <Text style={styles.amount}>₹{b.amount}</Text>
             </View>
+            </Reveal>
           ))}
         </ScrollView>
       )}

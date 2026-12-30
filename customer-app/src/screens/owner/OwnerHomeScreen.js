@@ -9,6 +9,7 @@ import { useAuth } from '../../../App';
 import { BrandMark } from '../../components/BrandLogo';
 import BottomNav from '../../components/BottomNav';
 import { Avatar, GradientButton, OutlineButton, StatusPill } from '../../components/UI';
+import { Reveal, PressScale, Pulse } from '../../components/Anim';
 
 function formatTime(str) {
   if (!str) return '';
@@ -92,12 +93,14 @@ export default function OwnerHomeScreen({ navigation }) {
         {loading ? <ActivityIndicator style={{ marginTop: 30 }} color={colors.orange} /> : null}
 
         {!loading && req ? (
-          <View style={styles.reqCard}>
+          <Reveal from="up" duration={460} style={styles.reqCard}>
             <View style={styles.reqPills}>
-              <View style={styles.newPill}>
-                <Ionicons name="flash" size={11} color="#fff" />
-                <Text style={styles.newPillText}>{t('newBooking')}</Text>
-              </View>
+              <Pulse min={0.94} max={1.06} duration={900}>
+                <View style={styles.newPill}>
+                  <Ionicons name="flash" size={11} color="#fff" />
+                  <Text style={styles.newPillText}>{t('newBooking')}</Text>
+                </View>
+              </Pulse>
             </View>
 
             <View style={styles.custRow}>
@@ -149,17 +152,17 @@ export default function OwnerHomeScreen({ navigation }) {
                 <Ionicons name="chevron-forward" size={15} color={colors.orange} />
               </TouchableOpacity>
             ) : null}
-          </View>
+          </Reveal>
         ) : null}
 
         {!loading && !req ? (
-          <View style={styles.emptyRequest}>
+          <Reveal from="zoom" style={styles.emptyRequest}>
             <View style={styles.emptyRequestIco}><Ionicons name="checkmark-done" size={26} color={colors.green} /></View>
             <Text style={styles.emptyRequestText}>{t('noPendingBooking')}</Text>
-          </View>
+          </Reveal>
         ) : null}
 
-        <View style={styles.statsRow}>
+        <Reveal delay={160} from="up" style={styles.statsRow}>
           <View style={[styles.stat, { backgroundColor: '#FFF7EE', borderColor: '#F2D6B8' }]}>
             <Ionicons name="storefront" size={18} color={colors.orange} />
             <Text style={styles.statVal}>{shops.length}</Text>
@@ -175,17 +178,19 @@ export default function OwnerHomeScreen({ navigation }) {
             <Text style={styles.statVal}>{pendingList.length}</Text>
             <Text style={styles.statLabel}>{t('pending')}</Text>
           </View>
-        </View>
+        </Reveal>
 
         <View style={styles.quickGrid}>
-          {quick.map(q => (
-            <TouchableOpacity key={q.screen} style={styles.quickCard} activeOpacity={0.85} onPress={() => navigation.navigate(q.screen, q.params)}>
+          {quick.map((q, i) => (
+            <Reveal key={q.screen} delay={240 + i * 60} from="zoom" style={styles.quickWrap}>
+            <PressScale style={styles.quickCard} activeScale={0.96} onPress={() => navigation.navigate(q.screen, q.params)}>
               <View style={[styles.quickIco, { backgroundColor: q.bg }]}>
                 <Ionicons name={q.icon} size={20} color={q.color} />
               </View>
               <Text style={styles.quickLabel}>{q.label}</Text>
               <Ionicons name="chevron-forward" size={16} color="#B4BDB6" />
-            </TouchableOpacity>
+            </PressScale>
+            </Reveal>
           ))}
         </View>
       </ScrollView>
@@ -245,9 +250,10 @@ const styles = StyleSheet.create({
   statVal: { fontSize: 20, fontWeight: '900', color: colors.ink, marginTop: 4 },
   statLabel: { fontSize: 10, color: colors.muted, fontWeight: '700', marginTop: 1 },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  quickWrap: { width: '48.5%', marginBottom: 9 },
   quickCard: {
-    width: '48.5%', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff',
-    borderRadius: 15, borderWidth: 1, borderColor: colors.line, padding: 11, marginBottom: 9,
+    width: '100%', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff',
+    borderRadius: 15, borderWidth: 1, borderColor: colors.line, padding: 11,
   },
   quickIco: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   quickLabel: { flex: 1, fontSize: 12.5, fontWeight: '800', color: colors.ink },

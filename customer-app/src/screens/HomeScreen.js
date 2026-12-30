@@ -15,6 +15,7 @@ import LocationPicker from '../components/LocationPicker';
 import { Wordmark } from '../components/BrandLogo';
 import BottomNav from '../components/BottomNav';
 import { GradientButton, InfoStrip } from '../components/UI';
+import { Reveal, PressScale, Pulse } from '../components/Anim';
 
 const RANGE_OPTIONS = [1, 2, 5, 10, 20, 50];
 
@@ -125,7 +126,8 @@ export default function HomeScreen({ navigation }) {
     const kmTxt = s.distance != null ? t('kmAway', { km: Number(s.distance).toFixed(1) }) : (s.address || t('nearby'));
     const open = s.isActive && !s.temporarilyClosed;
     return (
-      <TouchableOpacity key={s.id} style={styles.shopCard} activeOpacity={0.8} onPress={() => navigation.navigate('ShopDetail', { shopId: s.id })}>
+      <Reveal key={s.id} delay={Math.min(i, 7) * 60} from="up">
+      <PressScale style={styles.shopCard} onPress={() => navigation.navigate('ShopDetail', { shopId: s.id })} activeScale={0.98}>
         <View style={[styles.shopIco, { backgroundColor: tone.circleBg }]}>
           <Ionicons name={serviceIcon(cat)} size={22} color={tone.ico} />
         </View>
@@ -150,7 +152,8 @@ export default function HomeScreen({ navigation }) {
             ) : null}
           </View>
         </View>
-      </TouchableOpacity>
+      </PressScale>
+      </Reveal>
     );
   }
 
@@ -159,8 +162,9 @@ export default function HomeScreen({ navigation }) {
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
         {!showResults ? (
           <View style={styles.page}>
+            <Reveal from="up">
             <View style={styles.topRow}>
-              <TouchableOpacity style={styles.locBtn} onPress={openModal} activeOpacity={0.8}>
+              <PressScale style={styles.locBtn} onPress={openModal} activeScale={0.97}>
                 <View style={styles.locCircle}>
                   <Ionicons name="location" size={19} color={colors.green} />
                 </View>
@@ -168,20 +172,24 @@ export default function HomeScreen({ navigation }) {
                   <Text style={styles.locTitle} numberOfLines={1}>{location?.label || t('nearbyArea')}</Text>
                   <Text style={styles.locSub} numberOfLines={1}>{t('nearbyState')}</Text>
                 </View>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.radiusBadge} onPress={openModal} activeOpacity={0.8}>
+              </PressScale>
+              <PressScale style={styles.radiusBadge} onPress={openModal} activeScale={0.94}>
                 <Text style={styles.radiusBadgeNum}>{Math.round(location?.radiusKm || 20)} KM</Text>
                 <View style={styles.radiusBadgeRow}>
                   <Text style={styles.radiusBadgeText}>{t('takSeva')}</Text>
                   <Ionicons name="shield-checkmark" size={10} color="#fff" />
                 </View>
-              </TouchableOpacity>
+              </PressScale>
             </View>
+            </Reveal>
 
-            <View style={styles.brandCenter}>
-              <Wordmark size={31} />
-            </View>
+            <Reveal delay={90} from="zoom" style={styles.brandCenter}>
+              <Pulse min={0.98} max={1.02} duration={1600}>
+                <Wordmark size={31} />
+              </Pulse>
+            </Reveal>
 
+            <Reveal delay={150} from="up">
             <View style={styles.searchbar}>
               <Ionicons name="search" size={18} color="#8B978E" />
               <TextInput
@@ -199,7 +207,9 @@ export default function HomeScreen({ navigation }) {
                 </TouchableOpacity>
               ) : null}
             </View>
+            </Reveal>
 
+            <Reveal delay={230} from="up">
             <LinearGradient colors={['#F7941D', '#F58220', '#F0A22B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.promo}>
               <View style={styles.promoIco}>
                 <Ionicons name="construct" size={20} color="#fff" />
@@ -209,11 +219,12 @@ export default function HomeScreen({ navigation }) {
                 <Text style={styles.promoSub}>{t('promoSub')}</Text>
               </View>
             </LinearGradient>
+            </Reveal>
 
-            <View style={styles.secHead}>
+            <Reveal delay={300} from="up" style={styles.secHead}>
               <Text style={styles.secTitle}>{t('ourServices')}</Text>
               <Text style={styles.secRight}>{categories.length} {t('services')}</Text>
-            </View>
+            </Reveal>
 
             <View style={styles.grid}>
               {categories.map((c, i) => {
@@ -221,10 +232,10 @@ export default function HomeScreen({ navigation }) {
                 const primary = lang === 'hi' && c.nameHi ? c.nameHi : c.name;
                 const secondary = lang === 'hi' ? c.name : c.nameHi;
                 return (
-                  <TouchableOpacity
-                    key={c.id}
+                  <Reveal key={c.id} delay={340 + i * 60} from="zoom" style={styles.svcWrap}>
+                  <PressScale
                     style={[styles.svcCard, { backgroundColor: tone.bg, borderColor: tone.border }]}
-                    activeOpacity={0.85}
+                    activeScale={0.95}
                     onPress={() => selectCategory(c.id)}
                   >
                     <View style={[styles.svcIcoTile, { backgroundColor: tone.icoBg }]}>
@@ -232,7 +243,8 @@ export default function HomeScreen({ navigation }) {
                     </View>
                     <Text style={styles.svcName} numberOfLines={1}>{primary}</Text>
                     {secondary ? <Text style={styles.svcSub} numberOfLines={1}>{secondary}</Text> : null}
-                  </TouchableOpacity>
+                  </PressScale>
+                  </Reveal>
                 );
               })}
               {categories.length === 0 && !loading ? (
@@ -242,6 +254,7 @@ export default function HomeScreen({ navigation }) {
           </View>
         ) : (
           <View style={styles.page}>
+            <Reveal from="right">
             <View style={styles.catHeader}>
               <TouchableOpacity style={styles.backCircle} onPress={closeResults}>
                 <Ionicons name="arrow-back" size={20} color={colors.ink} />
@@ -255,13 +268,17 @@ export default function HomeScreen({ navigation }) {
                 <Text style={styles.catSub}>{t('availableInRange', { count: shops.length, km: Math.round(location?.radiusKm || 20) })}</Text>
               </View>
             </View>
+            </Reveal>
 
-            <TouchableOpacity style={styles.locBar} onPress={openModal} activeOpacity={0.8}>
+            <Reveal delay={60} from="up">
+            <PressScale style={styles.locBar} onPress={openModal} activeScale={0.98}>
               <Ionicons name="location" size={17} color={colors.green} />
               <Text style={styles.locBarText} numberOfLines={1}>{location?.label || t('nearbyArea')}</Text>
               <Ionicons name="chevron-forward" size={16} color="#B4BDB6" />
-            </TouchableOpacity>
+            </PressScale>
+            </Reveal>
 
+            <Reveal delay={110} from="up">
             <View style={styles.rangeCard}>
               <View style={styles.rangeHead}>
                 <Ionicons name="locate" size={22} color={colors.green} />
@@ -294,21 +311,25 @@ export default function HomeScreen({ navigation }) {
                 </TouchableOpacity>
               </View>
             </View>
+            </Reveal>
 
+            <Reveal delay={180} from="up">
             <InfoStrip text={t('rangeInfo', { km: Math.round(location?.radiusKm || 20) })} style={{ marginBottom: 6 }} />
+            </Reveal>
 
-            <View style={styles.countRow}>
+            <Reveal delay={220} from="up" style={styles.countRow}>
               <Text style={styles.countTitle}>
                 {selectedCat
                   ? t('categoryInRange', { count: shops.length, cat: catName, km: Math.round(location?.radiusKm || 20) })
                   : t('availableInRange', { count: shops.length, km: Math.round(location?.radiusKm || 20) })}
               </Text>
               <Text style={styles.countRight}>{shops.length} {t('available')}</Text>
-            </View>
+            </Reveal>
 
             {loading ? (
               <ActivityIndicator style={{ marginTop: 26 }} color={colors.orange} />
             ) : shops.length === 0 ? (
+              <Reveal from="zoom">
               <View style={styles.emptyCard}>
                 <View style={styles.emptyIco}>
                   <Ionicons name="construct-outline" size={28} color={colors.orange} />
@@ -316,9 +337,12 @@ export default function HomeScreen({ navigation }) {
                 <Text style={styles.emptyTitle}>{t('noShops')}</Text>
                 <Text style={styles.emptyHint}>{t('noShopsHint')}</Text>
               </View>
+              </Reveal>
             ) : shops.map((s, i) => renderShopCard(s, i))}
 
+            <Reveal delay={280} from="up">
             <InfoStrip text={t('verifiedNote')} style={{ marginTop: 4 }} />
+            </Reveal>
           </View>
         )}
       </ScrollView>
@@ -396,7 +420,8 @@ const styles = StyleSheet.create({
   secTitle: { fontSize: 17.5, fontWeight: '900', color: colors.ink },
   secRight: { fontSize: 12, fontWeight: '800', color: colors.green },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  svcCard: { width: '48.5%', alignItems: 'center', borderRadius: 18, borderWidth: 1.5, padding: 12, marginBottom: 10 },
+  svcWrap: { width: '48.5%', marginBottom: 10 },
+  svcCard: { width: '100%', alignItems: 'center', borderRadius: 18, borderWidth: 1.5, padding: 12 },
   svcIcoTile: { width: 54, height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   svcName: { fontSize: 14.5, fontWeight: '900', color: colors.ink, marginTop: 8, textAlign: 'center' },
   svcSub: { fontSize: 10.5, color: colors.muted, marginTop: 1, textAlign: 'center' },

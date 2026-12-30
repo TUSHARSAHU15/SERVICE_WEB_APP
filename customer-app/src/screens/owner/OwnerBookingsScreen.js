@@ -8,6 +8,7 @@ import ScreenHeader from '../../components/ScreenHeader';
 import BottomNav from '../../components/BottomNav';
 import { Avatar, StatusPill } from '../../components/UI';
 import { toneAt } from '../../icons';
+import { Reveal, PressScale } from '../../components/Anim';
 
 function formatTime(str) {
   if (!str) return '';
@@ -59,9 +60,9 @@ export default function OwnerBookingsScreen({ route, navigation }) {
       <View style={styles.filterWrap}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 14, paddingVertical: 10 }}>
           {filters.map(s => (
-            <TouchableOpacity key={s || 'all'} style={[styles.chip, statusFilter === s && styles.chipActive]} onPress={() => setStatusFilter(s)}>
+            <PressScale key={s || 'all'} style={[styles.chip, statusFilter === s && styles.chipActive]} activeScale={0.94} onPress={() => setStatusFilter(s)}>
               <Text style={[styles.chipText, statusFilter === s && styles.chipTextActive]}>{s || t('all')}</Text>
-            </TouchableOpacity>
+            </PressScale>
           ))}
         </ScrollView>
       </View>
@@ -77,6 +78,7 @@ export default function OwnerBookingsScreen({ route, navigation }) {
             const tone = toneAt(index);
             const names = (b.services || []).map(x => x.service?.name).filter(Boolean).join(', ');
             return (
+              <Reveal delay={Math.min(index, 7) * 65} from="up">
               <View style={styles.card}>
                 <View style={styles.headRow}>
                   <Avatar name={b.customer?.name || 'Customer'} size={42} bg={tone.circleBg} color={tone.ico} />
@@ -129,13 +131,16 @@ export default function OwnerBookingsScreen({ route, navigation }) {
                   </TouchableOpacity>
                 </View>
               </View>
+              </Reveal>
             );
           }}
           ListEmptyComponent={
+            <Reveal from="zoom">
             <View style={styles.emptyCard}>
               <View style={styles.emptyIco}><Ionicons name="calendar-outline" size={28} color={colors.orange} /></View>
               <Text style={styles.emptyTitle}>{t('noBookings')}</Text>
             </View>
+            </Reveal>
           }
         />
       )}

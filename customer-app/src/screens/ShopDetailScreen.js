@@ -8,6 +8,7 @@ import { useLang } from '../i18n';
 import { serviceIcon, toneAt } from '../icons';
 import ScreenHeader from '../components/ScreenHeader';
 import { GradientButton, Avatar } from '../components/UI';
+import { Reveal, PressScale, Pulse } from '../components/Anim';
 
 export default function ShopDetailScreen({ route, navigation }) {
   const { t } = useLang();
@@ -70,18 +71,22 @@ export default function ShopDetailScreen({ route, navigation }) {
         }
       />
       <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 28 }} showsVerticalScrollIndicator={false}>
+        <Reveal from="zoom" duration={500}>
         {photo ? (
           <Image source={{ uri: photo }} style={styles.heroImg} />
         ) : (
           <LinearGradient colors={['#F7941D', '#F58220', '#6FA83A', '#2E9B4F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.heroImg}>
-            <View style={styles.heroCircle}>
-              <Ionicons name={serviceIcon(cat)} size={44} color="#fff" />
-            </View>
+            <Pulse min={0.96} max={1.04} duration={1400}>
+              <View style={styles.heroCircle}>
+                <Ionicons name={serviceIcon(cat)} size={44} color="#fff" />
+              </View>
+            </Pulse>
             <Text style={styles.heroCat}>{cat?.name || t('services')}</Text>
           </LinearGradient>
         )}
+        </Reveal>
 
-        <View style={styles.titleCard}>
+        <Reveal delay={100} from="up" style={styles.titleCard}>
           <View style={styles.titleRow}>
             <Text style={styles.shopName}>{shop.name}</Text>
             <View style={[styles.openPill, { backgroundColor: open ? colors.green : colors.red }]}>
@@ -97,19 +102,20 @@ export default function ShopDetailScreen({ route, navigation }) {
             <Ionicons name="location" size={13} color={colors.orange} />
             <Text style={styles.metaText} numberOfLines={1}> {shop.address || cat?.name || ''}</Text>
           </View>
-        </View>
+        </Reveal>
 
-        <View style={styles.secHead}>
+        <Reveal delay={170} from="up" style={styles.secHead}>
           <Text style={styles.secTitle}>{t('servicesPrices')}</Text>
           <View style={styles.secUnderline} />
-        </View>
+        </Reveal>
 
         {services.length === 0 ? (
-          <View style={styles.emptyBox}><Text style={styles.emptyText}>{t('noServices')}</Text></View>
+          <Reveal delay={200} from="up"><View style={styles.emptyBox}><Text style={styles.emptyText}>{t('noServices')}</Text></View></Reveal>
         ) : services.map((s, i) => {
           const st = toneAt(i);
           return (
-            <View key={s.id} style={styles.serviceRow}>
+            <Reveal key={s.id} delay={200 + Math.min(i, 6) * 55} from="left">
+            <View style={styles.serviceRow}>
               <View style={[styles.serviceIco, { backgroundColor: st.bg, borderColor: st.border }]}>
                 <Ionicons name={serviceIcon(cat)} size={16} color={st.ico} />
               </View>
@@ -119,25 +125,27 @@ export default function ShopDetailScreen({ route, navigation }) {
               </View>
               <Text style={styles.servicePrice}>₹{Number(s.price) % 1 === 0 ? Number(s.price) : Number(s.price).toFixed(2)}</Text>
             </View>
+            </Reveal>
           );
         })}
 
-        <View style={styles.actionRow}>
-          <TouchableOpacity style={styles.greenBtn} onPress={startChat}>
+        <Reveal delay={300} from="up" style={styles.actionRow}>
+          <PressScale style={styles.greenBtn} onPress={startChat} activeScale={0.97}>
             <Ionicons name="chatbubble-ellipses" size={18} color="#fff" />
             <Text style={styles.greenBtnText}>{t('chatBtn')}</Text>
-          </TouchableOpacity>
-        </View>
+          </PressScale>
+        </Reveal>
 
-        <View style={styles.revHead}>
+        <Reveal delay={340} from="up" style={styles.revHead}>
           <Text style={styles.secTitle}>{t('customerReviews')}</Text>
           <Text style={styles.revSummary}>{Number(shop.rating || 0).toFixed(1)} • {t('reviewsCount', { count: shop.reviewCount || reviews.length })}</Text>
-        </View>
+        </Reveal>
 
         {reviews.length === 0 ? (
-          <View style={styles.emptyBox}><Text style={styles.emptyText}>{t('noReviews')}</Text></View>
+          <Reveal delay={360} from="up"><View style={styles.emptyBox}><Text style={styles.emptyText}>{t('noReviews')}</Text></View></Reveal>
         ) : reviews.map((r, i) => (
-          <View key={r.id} style={styles.reviewCard}>
+          <Reveal key={r.id} delay={360 + Math.min(i, 6) * 60} from="up">
+          <View style={styles.reviewCard}>
             <Avatar name={r.customer?.name || 'Customer'} size={40} bg={toneAt(i).circleBg} color={toneAt(i).ico} />
             <View style={{ flex: 1 }}>
               <Text style={styles.revName}>{r.customer?.name || 'Customer'}</Text>
@@ -150,17 +158,18 @@ export default function ShopDetailScreen({ route, navigation }) {
               {r.comment ? <Text style={styles.revComment}>{r.comment}</Text> : null}
             </View>
           </View>
+          </Reveal>
         ))}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <Reveal from="down" delay={150} duration={420} style={styles.footer}>
         <GradientButton
           label={t('bookService')}
           icon="construct"
           gradient={orangeGradient}
           onPress={() => navigation.navigate('Booking', { shopId, shopName: shop.name })}
         />
-      </View>
+      </Reveal>
     </View>
   );
 }

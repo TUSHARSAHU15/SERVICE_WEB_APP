@@ -6,6 +6,7 @@ import { useLang } from '../../i18n';
 import { colors, greenGradient, orangeGradient } from '../../theme';
 import ScreenHeader from '../../components/ScreenHeader';
 import { GradientButton } from '../../components/UI';
+import { Reveal } from '../../components/Anim';
 
 export default function OwnerServicesScreen({ route, navigation }) {
   const { t } = useLang();
@@ -52,7 +53,7 @@ export default function OwnerServicesScreen({ route, navigation }) {
           style={{ marginBottom: 12 }}
         />
         {showForm && (
-          <View style={styles.form}>
+          <Reveal from="up" duration={380} style={styles.form}>
             <Text style={styles.label}>{t('serviceName')}</Text>
             <TextInput style={styles.input} placeholder={t('serviceNamePh')} placeholderTextColor="#9AA69D" value={name} onChangeText={setName} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -66,14 +67,15 @@ export default function OwnerServicesScreen({ route, navigation }) {
               </View>
             </View>
             <GradientButton label={t('add')} icon="add" gradient={orangeGradient} onPress={addService} style={{ marginTop: 8 }} />
-          </View>
+          </Reveal>
         )}
         {loading ? <ActivityIndicator style={{ marginTop: 20 }} color={colors.orange} /> : null}
         {!loading && services.length === 0 ? (
           <View style={styles.emptyCard}><Text style={styles.meta}>{t('noData')}</Text></View>
         ) : null}
-        {!loading && services.map(s => (
-          <View key={s.id} style={styles.card}>
+        {!loading && services.map((s, index) => (
+          <Reveal key={s.id} delay={Math.min(index, 6) * 65} from="up">
+          <View style={styles.card}>
             <View style={styles.rowBetween}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.sname}>{s.name}</Text>
@@ -85,6 +87,7 @@ export default function OwnerServicesScreen({ route, navigation }) {
               </TouchableOpacity>
             </View>
           </View>
+          </Reveal>
         ))}
       </ScrollView>
     </View>

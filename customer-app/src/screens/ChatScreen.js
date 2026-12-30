@@ -7,6 +7,7 @@ import { useAuth } from '../../App';
 import { useLang } from '../i18n';
 import { colors } from '../theme';
 import ScreenHeader from '../components/ScreenHeader';
+import { Reveal, PressScale } from '../components/Anim';
 
 export default function ChatScreen({ route, navigation }) {
   const { chatId, title } = route.params;
@@ -85,9 +86,10 @@ export default function ChatScreen({ route, navigation }) {
         data={messages}
         keyExtractor={m => m.id}
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-        renderItem={({ item: m }) => {
+        renderItem={({ item: m, index }) => {
           const mine = m.sender?.id === user?.id;
           return (
+            <Reveal delay={Math.min(index, 4) * 30} duration={300} from={mine ? 'left' : 'right'}>
             <View style={[styles.msg, mine ? styles.mine : styles.theirs]}>
               {!mine ? <Text style={styles.sender}>{m.sender?.name || (m.sender?.role === 'OWNER' ? t('provider') : t('customer'))}</Text> : null}
               {m.type === 'PHOTO' && m.media && (
@@ -96,6 +98,7 @@ export default function ChatScreen({ route, navigation }) {
               {m.content ? <Text style={[styles.msgText, mine && { color: '#4A2C10' }]}>{m.content}</Text> : null}
               <Text style={styles.time}>{new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
             </View>
+            </Reveal>
           );
         }}
         ListEmptyComponent={
@@ -105,10 +108,10 @@ export default function ChatScreen({ route, navigation }) {
           </View>
         }
       />
-      <View style={styles.inputBar}>
-        <TouchableOpacity style={styles.photoBtn} onPress={sendPhoto}>
+      <Reveal from="down" duration={360} style={styles.inputBar}>
+        <PressScale style={styles.photoBtn} onPress={sendPhoto} activeScale={0.9}>
           <Ionicons name="camera" size={21} color={colors.orange} />
-        </TouchableOpacity>
+        </PressScale>
         <TextInput
           style={styles.input}
           value={text}
@@ -117,10 +120,10 @@ export default function ChatScreen({ route, navigation }) {
           placeholderTextColor="#8B978E"
           onSubmitEditing={sendText}
         />
-        <TouchableOpacity style={styles.sendBtn} onPress={sendText}>
+        <PressScale style={styles.sendBtn} onPress={sendText} activeScale={0.9}>
           <Ionicons name="send" size={18} color="#fff" />
-        </TouchableOpacity>
-      </View>
+        </PressScale>
+      </Reveal>
     </View>
   );
 }

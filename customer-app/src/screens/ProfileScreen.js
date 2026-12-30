@@ -10,6 +10,7 @@ import LocationPicker from '../components/LocationPicker';
 import ScreenHeader from '../components/ScreenHeader';
 import BottomNav from '../components/BottomNav';
 import { GradientButton, Avatar, OutlineButton } from '../components/UI';
+import { Reveal, PressScale, Pulse } from '../components/Anim';
 
 const RANGE_OPTIONS = [2, 5, 10, 20, 50];
 
@@ -68,8 +69,10 @@ export default function ProfileScreen({ navigation }) {
     <View style={styles.container}>
       <ScreenHeader navigation={navigation} title={t('profileTitle')} />
       <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
-        <View style={styles.heroCard}>
-          <Avatar name={name || phone || 'U'} size={62} bg={colors.orange} />
+        <Reveal from="zoom" duration={460} style={styles.heroCard}>
+          <Pulse min={0.98} max={1.02} duration={1500}>
+            <Avatar name={name || phone || 'U'} size={62} bg={colors.orange} />
+          </Pulse>
           <View style={{ flex: 1 }}>
             <Text style={styles.heroName} numberOfLines={1}>{name || t('customer')}</Text>
             <Text style={styles.heroPhone}>{phone ? '+91 ' + phone : ''}</Text>
@@ -78,9 +81,9 @@ export default function ProfileScreen({ navigation }) {
               <Text style={styles.rolePillText}>{user?.role === 'OWNER' ? t('provider') : t('customer')}</Text>
             </View>
           </View>
-        </View>
+        </Reveal>
 
-        <View style={styles.card}>
+        <Reveal delay={100} from="up" style={styles.card}>
           <Text style={styles.cardTitle}>{t('personalInfo')}</Text>
           <Text style={styles.label}>{t('name')}</Text>
           <TextInput style={styles.input} value={name} onChangeText={setName} placeholder={t('yourName')} placeholderTextColor="#9AA69D" />
@@ -103,9 +106,9 @@ export default function ProfileScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-        </View>
+        </Reveal>
 
-        <View style={styles.card}>
+        <Reveal delay={180} from="up" style={styles.card}>
           <View style={styles.cardHead}>
             <Ionicons name="location" size={17} color={colors.green} />
             <Text style={styles.cardTitle}>{t('locationRange')}</Text>
@@ -133,10 +136,14 @@ export default function ProfileScreen({ navigation }) {
             })}
           </View>
           <TextInput style={styles.input} value={radius} onChangeText={setRadius} keyboardType="numeric" placeholder="20" placeholderTextColor="#9AA69D" />
-        </View>
+        </Reveal>
 
+        <Reveal delay={260} from="up">
         <GradientButton label={t('save')} icon="checkmark-circle" gradient={greenGradient} loading={saving} onPress={save} style={{ marginTop: 4 }} />
+        </Reveal>
+        <Reveal delay={320} from="up">
         <OutlineButton label={t('logout')} icon="log-out-outline" color={colors.red} onPress={signOut} style={{ marginTop: 10, borderColor: '#F0C3C1', backgroundColor: '#FFF6F6' }} />
+        </Reveal>
       </ScrollView>
       <BottomNav navigation={navigation} active="profile" />
     </View>

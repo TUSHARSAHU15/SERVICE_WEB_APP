@@ -3,14 +3,14 @@ import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'rea
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, greenGradient } from '../theme';
+import { PressScale } from './Anim';
 
 export function GradientButton({ label, onPress, gradient = greenGradient, icon, disabled, style, loading, iconRight }) {
   return (
-    <TouchableOpacity
+    <PressScale
       style={[{ opacity: disabled ? 0.5 : 1 }, style]}
       onPress={onPress}
       disabled={disabled || loading}
-      activeOpacity={0.85}
     >
       <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.gradBtn}>
         {loading ? (
@@ -23,16 +23,16 @@ export function GradientButton({ label, onPress, gradient = greenGradient, icon,
           </>
         )}
       </LinearGradient>
-    </TouchableOpacity>
+    </PressScale>
   );
 }
 
 export function OutlineButton({ label, onPress, icon, color = colors.navy, style, disabled }) {
   return (
-    <TouchableOpacity style={[styles.outlineBtn, { borderColor: color }, style]} onPress={onPress} disabled={disabled}>
+    <PressScale style={[styles.outlineBtn, { borderColor: color }, style]} onPress={onPress} disabled={disabled}>
       {icon ? <Ionicons name={icon} size={17} color={color} /> : null}
       <Text style={[styles.outlineText, { color }]}>{label}</Text>
-    </TouchableOpacity>
+    </PressScale>
   );
 }
 
