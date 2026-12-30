@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
 import { useLang } from '../../i18n';
@@ -36,7 +37,7 @@ export default function OwnerBookingsScreen({ route, navigation }) {
     finally { setLoading(false); }
   }
 
-  useEffect(() => { load(); }, [statusFilter]);
+  useFocusEffect(useCallback(() => { load(); }, [statusFilter, shopId]));
 
   async function act(id, action) {
     try {

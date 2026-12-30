@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useAuth } from '../../App';
@@ -25,10 +26,7 @@ export default function ChatListScreen({ navigation }) {
     finally { setLoading(false); }
   }
 
-  useEffect(() => {
-    const unsub = navigation.addListener('focus', load);
-    return unsub;
-  }, [navigation]);
+  useFocusEffect(useCallback(() => { load(); }, []));
 
   return (
     <View style={styles.container}>

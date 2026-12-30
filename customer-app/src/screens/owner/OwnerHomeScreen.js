@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
 import { useLang } from '../../i18n';
+import { useFocusEffect } from '@react-navigation/native';
 import { colors, headerGradient, orangeGradient } from '../../theme';
 import { useAuth } from '../../../App';
 import { BrandMark } from '../../components/BrandLogo';
@@ -40,10 +41,7 @@ export default function OwnerHomeScreen({ navigation }) {
     finally { setLoading(false); }
   }
 
-  useEffect(() => {
-    const unsub = navigation.addListener('focus', load);
-    return unsub;
-  }, [navigation]);
+  useFocusEffect(useCallback(() => { load(); }, []));
 
   const pendingList = bookings.filter(b => b.status === 'PENDING');
   const req = pendingList[0];

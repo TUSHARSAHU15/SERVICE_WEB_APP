@@ -50,6 +50,25 @@ export default function BottomNav({ navigation, active, owner = false }) {
         { key: 'profile', label: t('profile'), icon: 'person', screen: 'Profile' },
       ];
 
+  function go(item) {
+    if (item.key === active) return;
+    const homeName = isOwner ? 'OwnerHome' : 'Home';
+    if (item.key === 'home') {
+      navigation.popToTop();
+      return;
+    }
+    // Keep one clean stack: Home below, selected tab on top.
+    const routes = navigation.getState()?.routes || [];
+    const homeRoute = routes.find(r => r.name === homeName);
+    navigation.reset({
+      index: 1,
+      routes: [
+        homeRoute ? { key: homeRoute.key, name: homeName } : { name: homeName },
+        { name: item.screen },
+      ],
+    });
+  }
+
   return (
     <Reveal from="down" delay={60} duration={360} style={styles.wrap}>
       <View style={styles.bar}>
@@ -58,7 +77,7 @@ export default function BottomNav({ navigation, active, owner = false }) {
             key={item.key}
             item={item}
             isActive={active === item.key}
-            onPress={() => navigation.navigate(item.screen, item.key === 'bookings' && isOwner ? {} : undefined)}
+            onPress={() => go(item)}
           />
         ))}
       </View>
