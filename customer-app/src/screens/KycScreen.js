@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { showAlert } from '../alert';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Image, ActivityIndicator, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -85,18 +86,18 @@ export default function KycScreen({ navigation }) {
   async function pickPhoto(setter) {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) { Alert.alert(t('kycTitle'), t('kycPermission')); return; }
+      if (!perm.granted) { showAlert(t('kycTitle'), t('kycPermission')); return; }
       const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7 });
       if (res.canceled) return;
       setter(res.assets[0]);
-    } catch (e) { Alert.alert(t('kycTitle'), e.message); }
+    } catch (e) { showAlert(t('kycTitle'), e.message); }
   }
 
   async function submit() {
     const docUrl = kyc?.docPhotoUrl;
     const selfieUrl = kyc?.selfieUrl;
     if (!fullName.trim() || !address.trim() || !docNumber.trim() || (!docAsset && !docUrl) || (!selfieAsset && !selfieUrl)) {
-      Alert.alert(t('kycTitle'), t('kycRequired'));
+      showAlert(t('kycTitle'), t('kycRequired'));
       return;
     }
     setSubmitting(true);
@@ -114,8 +115,8 @@ export default function KycScreen({ navigation }) {
       setDocAsset(null);
       setSelfieAsset(null);
       setEditing(false);
-      Alert.alert(t('kycSubmittedTitle'), t('kycSubmitted'));
-    } catch (e) { Alert.alert(t('kycTitle'), e.message); }
+      showAlert(t('kycSubmittedTitle'), t('kycSubmitted'));
+    } catch (e) { showAlert(t('kycTitle'), e.message); }
     finally { setSubmitting(false); }
   }
 

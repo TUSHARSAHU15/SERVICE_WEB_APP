@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { showAlert } from '../alert';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator,
   ScrollView, Modal, Alert,
@@ -63,7 +64,7 @@ export default function HomeScreen({ navigation }) {
       }
       const data = await api('/shops?' + params.toString());
       setShops(data);
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
     finally { setLoading(false); }
   }
 

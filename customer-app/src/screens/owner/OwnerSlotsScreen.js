@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { showAlert } from '../../alert';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, TextInput, ScrollView, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
@@ -18,7 +19,7 @@ export default function OwnerSlotsScreen({ route, navigation }) {
   async function load() {
     setLoading(true);
     try { setSlots(await api('/slots?shopId=' + shopId + '&date=' + date)); }
-    catch (e) { Alert.alert('Error', e.message); }
+    catch (e) { showAlert('Error', e.message); }
     finally { setLoading(false); }
   }
 
@@ -28,14 +29,14 @@ export default function OwnerSlotsScreen({ route, navigation }) {
     try {
       await api('/slots/toggle', { method: 'POST', body: JSON.stringify({ slotId: slot.id, isAvailable: !slot.isAvailable }) });
       load();
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
   }
 
   async function setHoliday(isHoliday) {
     try {
       await api('/slots/holiday', { method: 'POST', body: JSON.stringify({ shopId, date, isHoliday }) });
       load();
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
   }
 
   return (

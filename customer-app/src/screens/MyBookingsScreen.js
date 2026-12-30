@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import { showAlert } from '../alert';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -31,7 +32,7 @@ export default function MyBookingsScreen({ navigation }) {
     try {
       const data = await api('/bookings/me');
       setBookings(data);
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
     finally { setLoading(false); }
   }
 
@@ -41,23 +42,23 @@ export default function MyBookingsScreen({ navigation }) {
     try {
       await api('/bookings/' + id + '/cancel', { method: 'POST' });
       load();
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
   }
 
   async function startChat(b) {
     try {
       const chat = await api('/chat/start', { method: 'POST', body: JSON.stringify({ shopId: b.shopId, bookingId: b.id }) });
       navigation.navigate('Chat', { chatId: chat.id, title: b.shop?.name });
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
   }
 
   async function submitReview(booking, rating) {
     try {
       await api('/reviews', { method: 'POST', body: JSON.stringify({ shopId: booking.shopId, bookingId: booking.id, rating, comment: '' }) });
-      Alert.alert(t('review'), t('profileUpdated'));
+      showAlert(t('review'), t('profileUpdated'));
       setReviewing(null);
       load();
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
   }
 
   function renderItem({ item: b, index }) {

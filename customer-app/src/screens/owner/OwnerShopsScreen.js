@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { showAlert } from '../../alert';
 import { View, Text, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, TextInput, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
@@ -24,19 +25,19 @@ export default function OwnerShopsScreen({ navigation }) {
       const [s, c] = await Promise.all([api('/shops/owner/mine'), api('/shops/categories')]);
       setShops(s); setCategories(c);
       if (!categoryId && c.length) setCategoryId(c[0].id);
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
     finally { setLoading(false); }
   }
 
   useEffect(() => { load(); }, []);
 
   async function createShop() {
-    if (!name) return Alert.alert(t('nameRequired'));
+    if (!name) return showAlert(t('nameRequired'));
     try {
       await api('/shops', { method: 'POST', body: JSON.stringify({ name, categoryId, address }) });
       setName(''); setAddress(''); setShowForm(false);
       load();
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
   }
 
   return (

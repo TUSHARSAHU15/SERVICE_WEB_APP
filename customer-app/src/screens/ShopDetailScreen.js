@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { showAlert } from '../alert';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Image, Alert, Share } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,7 +22,7 @@ export default function ShopDetailScreen({ route, navigation }) {
     try {
       const s = await api('/shops/' + shopId);
       setShop(s);
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
     finally { setLoading(false); }
   }
 
@@ -31,7 +32,7 @@ export default function ShopDetailScreen({ route, navigation }) {
     try {
       const chat = await api('/chat/start', { method: 'POST', body: JSON.stringify({ shopId }) });
       navigation.navigate('Chat', { chatId: chat.id, title: shop?.name });
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
   }
 
   async function shareShop() {

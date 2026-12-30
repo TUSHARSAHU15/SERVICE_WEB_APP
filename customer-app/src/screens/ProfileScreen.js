@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { showAlert } from '../alert';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -60,8 +61,8 @@ export default function ProfileScreen({ navigation }) {
       const updated = await api('/auth/profile', { method: 'PUT', body: JSON.stringify(payload) });
       setUser(updated);
       await saveLocation({ label: locationLabel.trim() || 'My area', lat: payload.latitude ?? 21.209, lng: payload.longitude ?? 81.378, radiusKm: payload.radiusKm });
-      Alert.alert(t('save'), t('profileUpdated'));
-    } catch (e) { Alert.alert('Error', e.message); }
+      showAlert(t('save'), t('profileUpdated'));
+    } catch (e) { showAlert('Error', e.message); }
     finally { setSaving(false); }
   }
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { showAlert } from '../alert';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -57,7 +58,7 @@ export default function BookingScreen({ route, navigation }) {
         ]);
         setShop(sh);
         setServices(sv);
-      } catch (e) { Alert.alert('Error', e.message); }
+      } catch (e) { showAlert('Error', e.message); }
       finally { setLoading(false); }
     })();
   }, [shopId]);
@@ -91,7 +92,7 @@ export default function BookingScreen({ route, navigation }) {
   }
 
   async function book() {
-    if (!slotId) return Alert.alert('', t('selectSlotFirst'));
+    if (!slotId) return showAlert('', t('selectSlotFirst'));
     setSubmitting(true);
     try {
       const booking = await api('/bookings', {
@@ -108,10 +109,10 @@ export default function BookingScreen({ route, navigation }) {
         method: 'POST',
         body: JSON.stringify({ bookingId: booking.id, method, amount: booking.totalAmount }),
       });
-      Alert.alert(t('bookedTitle'), t('bookedMsg'), [
+      showAlert(t('bookedTitle'), t('bookedMsg'), [
         { text: 'OK', onPress: () => navigation.reset({ index: 1, routes: [{ name: 'Home' }, { name: 'MyBookings' }] }) },
       ]);
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
     finally { setSubmitting(false); }
   }
 

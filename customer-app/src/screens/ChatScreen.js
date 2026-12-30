@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { showAlert } from '../alert';
 import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Image, ActivityIndicator, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -40,12 +41,12 @@ export default function ChatScreen({ route, navigation }) {
     try {
       await api('/chat/' + chatId + '/messages', { method: 'POST', body: JSON.stringify({ content: t0 }) });
       load();
-    } catch (e) { Alert.alert('Error', e.message); setText(t0); }
+    } catch (e) { showAlert('Error', e.message); setText(t0); }
   }
 
   async function sendPhoto() {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) { Alert.alert('Permission needed'); return; }
+    if (!perm.granted) { showAlert('Permission needed'); return; }
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7 });
     if (res.canceled) return;
     const asset = res.assets[0];
@@ -61,7 +62,7 @@ export default function ChatScreen({ route, navigation }) {
       await apiForm('/chat/' + chatId + '/photo', form);
       setText('');
       load();
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
   }
 
   if (loading) {

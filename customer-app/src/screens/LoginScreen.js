@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { showAlert } from '../alert';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -46,11 +47,11 @@ export default function LoginScreen() {
 
   async function checkPhone() {
     const cleanPhone = phone.trim();
-    if (cleanPhone.length !== 10) return Alert.alert(t('invalidPhone'));
+    if (cleanPhone.length !== 10) return showAlert(t('invalidPhone'));
     setLoading(true);
     try {
       const res = await api('/auth/pin-status', { method: 'POST', body: JSON.stringify({ phone: cleanPhone, role }) });
-      if (res.roleMismatch) return Alert.alert(t('roleMismatch'));
+      if (res.roleMismatch) return showAlert(t('roleMismatch'));
       setAccount(res);
       if (!res.exists || !res.hasPin) {
         setName(res.name || '');
@@ -58,41 +59,41 @@ export default function LoginScreen() {
       } else {
         goTo('pin');
       }
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
     finally { setLoading(false); }
   }
 
   async function createPin() {
-    if (!name.trim()) return Alert.alert(t('nameRequired'));
-    if (!PIN_RE.test(pin)) return Alert.alert(t('pinLength'));
-    if (pin !== confirmPin) return Alert.alert(t('pinMismatch'));
+    if (!name.trim()) return showAlert(t('nameRequired'));
+    if (!PIN_RE.test(pin)) return showAlert(t('pinLength'));
+    if (pin !== confirmPin) return showAlert(t('pinMismatch'));
     setLoading(true);
     try {
       const res = await api('/auth/create-pin', { method: 'POST', body: JSON.stringify({ phone: phone.trim(), pin, role, name: name.trim() }) });
       await finishLogin(res);
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
     finally { setLoading(false); }
   }
 
   async function loginWithPin() {
-    if (!PIN_RE.test(pin)) return Alert.alert(t('pinLength'));
+    if (!PIN_RE.test(pin)) return showAlert(t('pinLength'));
     setLoading(true);
     try {
       const res = await api('/auth/login-pin', { method: 'POST', body: JSON.stringify({ phone: phone.trim(), pin, role }) });
       await finishLogin(res);
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
     finally { setLoading(false); }
   }
 
   async function resetPin() {
-    if (account?.name && !name.trim()) return Alert.alert(t('nameRequired'));
-    if (!PIN_RE.test(pin)) return Alert.alert(t('pinLength'));
-    if (pin !== confirmPin) return Alert.alert(t('pinMismatch'));
+    if (account?.name && !name.trim()) return showAlert(t('nameRequired'));
+    if (!PIN_RE.test(pin)) return showAlert(t('pinLength'));
+    if (pin !== confirmPin) return showAlert(t('pinMismatch'));
     setLoading(true);
     try {
       const res = await api('/auth/reset-pin', { method: 'POST', body: JSON.stringify({ phone: phone.trim(), pin, role, name }) });
       await finishLogin(res);
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
     finally { setLoading(false); }
   }
 

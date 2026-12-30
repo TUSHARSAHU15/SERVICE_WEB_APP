@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import { showAlert } from '../../alert';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -50,14 +51,14 @@ export default function OwnerHomeScreen({ navigation }) {
     try {
       await api('/bookings/' + id + '/' + action, { method: 'POST' });
       load();
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
   }
 
   async function chatCustomer(b) {
     try {
       const chat = await api('/chat/start', { method: 'POST', body: JSON.stringify({ shopId: b.shopId, bookingId: b.id }) });
       navigation.navigate('Chat', { chatId: chat.id, title: b.customer?.name || t('customerLabel') });
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
   }
 
   const reqDuration = req ? (req.services || []).reduce((sum, x) => sum + (x.service?.durationMin || 30), 0) || 30 : 30;

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { showAlert } from '../alert';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, Linking, ActivityIndicator, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
@@ -61,7 +62,7 @@ export default function LocationPicker({ label, lat, lng, onChange, t }) {
       onChange({ label: name, lat: pos.lat, lng: pos.lng });
     } catch (e) {
       setFailed(true);
-      if (showAlert) Alert.alert('Location', e.message || 'Could not get location');
+      if (showAlert) showAlert('Location', e.message || 'Could not get location');
     } finally {
       setBusy(false);
     }

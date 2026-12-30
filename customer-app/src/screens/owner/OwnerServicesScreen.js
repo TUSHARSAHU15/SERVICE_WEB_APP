@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { showAlert } from '../../alert';
 import { View, Text, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, TextInput, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
@@ -21,24 +22,24 @@ export default function OwnerServicesScreen({ route, navigation }) {
   async function load() {
     setLoading(true);
     try { setServices(await api('/services/shop/' + shopId)); }
-    catch (e) { Alert.alert('Error', e.message); }
+    catch (e) { showAlert('Error', e.message); }
     finally { setLoading(false); }
   }
 
   useEffect(() => { load(); }, []);
 
   async function addService() {
-    if (!name || !price) return Alert.alert(t('namePriceRequired'));
+    if (!name || !price) return showAlert(t('namePriceRequired'));
     try {
       await api('/services', { method: 'POST', body: JSON.stringify({ shopId, name, price: parseFloat(price), durationMin: parseInt(duration) }) });
       setName(''); setPrice(''); setDuration('30'); setShowForm(false);
       load();
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
   }
 
   async function remove(id) {
     try { await api('/services/' + id, { method: 'DELETE' }); load(); }
-    catch (e) { Alert.alert('Error', e.message); }
+    catch (e) { showAlert('Error', e.message); }
   }
 
   return (

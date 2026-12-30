@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import { showAlert } from '../../alert';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -33,7 +34,7 @@ export default function OwnerBookingsScreen({ route, navigation }) {
       const qs = statusFilter ? '?status=' + statusFilter : '';
       const data = await api('/bookings/owner' + qs);
       setBookings(shopId ? data.filter(b => b.shopId === shopId) : data);
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
     finally { setLoading(false); }
   }
 
@@ -43,14 +44,14 @@ export default function OwnerBookingsScreen({ route, navigation }) {
     try {
       await api('/bookings/' + id + '/' + action, { method: 'POST' });
       load();
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
   }
 
   async function startChat(b) {
     try {
       const chat = await api('/chat/start', { method: 'POST', body: JSON.stringify({ shopId: b.shopId, bookingId: b.id }) });
       navigation.navigate('Chat', { chatId: chat.id, title: b.customer?.name || t('customerLabel') });
-    } catch (e) { Alert.alert('Error', e.message); }
+    } catch (e) { showAlert('Error', e.message); }
   }
 
   const filters = ['', 'PENDING', 'ACCEPTED', 'CONFIRMED', 'COMPLETED'];
