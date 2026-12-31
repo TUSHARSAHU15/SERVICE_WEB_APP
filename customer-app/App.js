@@ -3,6 +3,7 @@ import { LanguageProvider } from './src/i18n';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { View, Text, Platform, useWindowDimensions } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { loadToken, getToken, setToken, setOnAuthError, api } from './src/api';
 import { saveLocation } from './src/location';
 import { colors } from './src/theme';
@@ -86,6 +87,7 @@ export default function App() {
   }
 
   return (
+    <SafeAreaProvider>
     <LanguageProvider>
       <AuthContext.Provider value={auth}>
         <View style={isWideWeb ? { flex: 1, backgroundColor: '#ECECE6', alignItems: 'center' } : { flex: 1 }}>
@@ -138,5 +140,6 @@ export default function App() {
         </View>
       </AuthContext.Provider>
     </LanguageProvider>
+    </SafeAreaProvider>
   );
 }

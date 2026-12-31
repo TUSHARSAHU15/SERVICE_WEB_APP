@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { showAlert } from '../alert';
-import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Image, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Image, ActivityIndicator, Alert, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { api, apiForm, fileUrl } from '../api';
@@ -51,11 +51,15 @@ export default function ChatScreen({ route, navigation }) {
     if (res.canceled) return;
     const asset = res.assets[0];
     const form = new FormData();
-    if (asset.file) {
+    if (Platform.OS === 'web' && asset.file) {
       // Web: ImagePicker gives a File object.
       form.append('photo', asset.file, asset.file.name || asset.fileName || 'photo.jpg');
     } else {
-      form.append('photo', { uri: asset.uri, name: asset.fileName || 'photo.jpg', type: asset.mimeType || 'image/jpeg' });
+      form.append('photo', {
+        uri: String(asset.uri),
+        name: String(asset.fileName || 'photo.jpg'),
+        type: String(asset.mimeType || 'image/jpeg'),
+      });
     }
     form.append('caption', text.trim());
     try {

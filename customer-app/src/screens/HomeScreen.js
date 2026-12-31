@@ -2,8 +2,9 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { showAlert } from '../alert';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator,
-  ScrollView, Modal, Alert,
+  ScrollView, Modal, Alert, Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -22,6 +23,7 @@ import { Reveal, PressScale, Pulse } from '../components/Anim';
 const RANGE_OPTIONS = [1, 2, 5, 10, 20, 50];
 
 export default function HomeScreen({ navigation }) {
+  const insets = useSafeAreaInsets();
   const { t, lang } = useLang();
   const [shops, setShops] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -163,7 +165,7 @@ export default function HomeScreen({ navigation }) {
     <View style={styles.container}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
         {!showResults ? (
-          <View style={styles.page}>
+          <View style={[styles.page, Platform.OS !== 'web' && { paddingTop: Math.max(insets.top + 8, 16) }]}>
             <Reveal from="up">
             <View style={styles.topRow}>
               <PressScale style={styles.locBtn} onPress={openModal} activeScale={0.97}>

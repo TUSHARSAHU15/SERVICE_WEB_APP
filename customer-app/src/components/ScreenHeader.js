@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { headerGradient } from '../theme';
@@ -17,9 +18,11 @@ export default function ScreenHeader({
   children,
   titleSize = 19,
 }) {
+  const insets = useSafeAreaInsets();
   const canGoBack = showBack !== undefined ? showBack : !!(onBack || (navigation && navigation.canGoBack && navigation.canGoBack()));
+  const topPad = Platform.OS === 'web' ? 16 : Math.max(insets.top + 8, 44);
   return (
-    <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.wrap}>
+    <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.wrap, { paddingTop: topPad }]}>
       <View style={styles.row}>
         {canGoBack ? (
           <TouchableOpacity style={styles.iconBtn} onPress={() => (onBack ? onBack() : navigation.goBack())} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
