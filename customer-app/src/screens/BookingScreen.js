@@ -94,7 +94,7 @@ export default function BookingScreen({ route, navigation }) {
     if (!slotId) return showAlert('', t('selectSlotFirst'));
     setSubmitting(true);
     try {
-      const booking = await api('/bookings', {
+      await api('/bookings', {
         method: 'POST',
         body: JSON.stringify({
           shopId,
@@ -103,14 +103,9 @@ export default function BookingScreen({ route, navigation }) {
           serviceIds: selectedIds,
           couponCode: couponCode.trim() || undefined,
           notes: notes.trim() || undefined,
+          paymentMethod: method,
         }),
       });
-      try {
-        await api('/payments', {
-          method: 'POST',
-          body: JSON.stringify({ bookingId: booking.id, method, amount: booking.totalAmount }),
-        });
-      } catch (pe) { /* booking is created; payment method can be recorded later */ }
       showAlert(t('bookedTitle'), t('bookedMsg'), [
         { text: 'OK', onPress: () => navigation.reset({ index: 1, routes: [{ name: 'Home' }, { name: 'MyBookings' }] }) },
       ]);

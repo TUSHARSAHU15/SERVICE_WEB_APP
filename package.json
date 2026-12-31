@@ -1,0 +1,20 @@
+{
+  "name": "mr-mistri",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:seed": "npm --prefix backend exec -- node prisma/seed.js",
+    "db:seed-demo": "npm --prefix backend exec -- node prisma/seed-demo.js",
+    "setup": "node -e \"const fs=require('fs');if(!fs.existsSync('backend/.env'))fs.copyFileSync('backend/.env.example','backend/.env')\" && docker compose up -d && npm --prefix backend install && npm --prefix customer-app install && npm --prefix backend run setup",
+    "build": "cd customer-app && npx expo export --platform web",
+    "start": "npm --prefix backend start",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:app": "npm --prefix customer-app start",
+    "dev": "bash -c 'trap \"kill 0\" EXIT; npm run dev:backend & npm run dev:app & wait'",
+    "test": "npm --prefix backend test"
+  }
+}
