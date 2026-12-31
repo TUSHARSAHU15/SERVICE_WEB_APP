@@ -1,9 +1,6 @@
 {
   "name": "mr-mistri",
   "private": true,
-  "engines": {
-    "node": ">=22"
-  },
   "scripts": {
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
