@@ -3,6 +3,7 @@ import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator }
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
+import { showAlert } from '../alert';
 import { useAuth } from '../../App';
 import { useLang } from '../i18n';
 import { colors } from '../theme';
@@ -22,7 +23,7 @@ export default function ChatListScreen({ navigation }) {
   async function load() {
     setLoading(true);
     try { setChats(await api('/chat')); }
-    catch (e) { alert(e.message); }
+    catch (e) { showAlert('Error', e.message); }
     finally { setLoading(false); }
   }
 

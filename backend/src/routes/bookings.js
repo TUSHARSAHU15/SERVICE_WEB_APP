@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const prisma = require('../config/prisma');
 const { authRequired, requireRole } = require('../middleware/auth');
-const { computeCommission } = require('../utils/commission');
+const { COMMISSION_RATE, computeCommission } = require('../utils/commission');
 const { getSlotAvailability, parseDate, dateKey, toTime, toMin, SLOT_MIN, ACTIVE_STATUSES } = require('../utils/mistri');
 const { notifyBookingCreated, notifyWorkComplete, clearReminders } = require('../utils/notify');
 const { sendBookingConfirmMessage } = require('../utils/sms');
@@ -10,7 +10,7 @@ const { reassignStaleBookings, REASSIGN_AFTER_MS } = require('../utils/reassign'
 
 // Create booking. The slot is shop level; the server auto-assigns a free mistri.
 router.post('/', authRequired, requireRole('CUSTOMER'), async (req, res) => {
-  const { shopId, serviceIds, couponCode, notes } = req.body;
+  const { shopId, serviceIds, couponCode, notes, paymentMethod } = req.body;
   let { date, startTime, timeSlotId } = req.body;
   try {
     // Backward compatibility: old clients send timeSlotId only.
@@ -37,6 +37,7 @@ router.post('/', authRequired, requireRole('CUSTOMER'), async (req, res) => {
     const result = await prisma.$transaction(async (tx) => {
       const shop = await tx.shop.findUnique({ where: { id: shopId } });
       if (!shop) throw new Error('Shop not found');
+      if (!shop.isApproved) throw new Error('Shop is not approved yet');
       if (shop.isBlocked || !shop.isActive) throw new Error('Shop closed');
       if (shop.temporarilyClosed) throw new Error('Shop closed');
 
@@ -56,21 +57,26 @@ router.post('/', authRequired, requireRole('CUSTOMER'), async (req, res) => {
         : await tx.timeSlot.create({ data: { shopId, mistriId: assigned.id, date: day, startTime, endTime, isAvailable: true, isBooked: true } });
 
       const services = serviceIds?.length
-        ? await tx.service.findMany({ where: { id: { in: serviceIds }, shopId } })
+        ? await tx.service.findMany({ where: { id: { in: serviceIds }, shopId, isActive: true } })
         : [];
-      if (serviceIds?.length && services.length !== serviceIds.length) throw new Error('Selected service not found');
+      if (serviceIds?.length && services.length !== serviceIds.length) throw new Error('Selected service not found or inactive');
       const total = services.reduce((s, x) => s + x.price, 0);
 
       let coupon = null;
       let discount = 0;
       if (couponCode) {
-        coupon = await tx.coupon.findUnique({ where: { code: couponCode } });
+        coupon = await tx.coupon.findUnique({ where: { code: String(couponCode).trim().toUpperCase() } });
         const now = new Date();
-        if (coupon && coupon.isActive && coupon.validFrom <= now && coupon.validTo >= now) {
+        const withinLimit = coupon && (coupon.usageLimit == null || coupon.usedCount < coupon.usageLimit);
+        const meetsMin = coupon && (!coupon.minAmount || total >= coupon.minAmount);
+        if (coupon && coupon.isActive && coupon.validFrom <= now && coupon.validTo >= now && withinLimit && meetsMin) {
           if (coupon.type === 'PERCENT') discount = Math.min(total * (coupon.value / 100), coupon.maxDiscount || Infinity);
-          else discount = coupon.value;
-          if (coupon.minAmount && total < coupon.minAmount) discount = 0;
-          coupon = await tx.coupon.update({ where: { id: coupon.id }, data: { usedCount: { increment: 1 } } });
+          else discount = Math.min(coupon.value, total);
+          if (discount > 0) {
+            coupon = await tx.coupon.update({ where: { id: coupon.id }, data: { usedCount: { increment: 1 } } });
+          } else {
+            coupon = null;
+          }
         } else {
           coupon = null;
         }
@@ -99,7 +105,14 @@ router.post('/', authRequired, requireRole('CUSTOMER'), async (req, res) => {
         include: { services: { include: { service: true } }, shop: true, mistri: { select: { id: true, name: true } } },
       });
 
-      await tx.commission.create({ data: { bookingId: booking.id, amount: commission, rate: 0.10 } });
+      await tx.commission.create({ data: { bookingId: booking.id, amount: commission, rate: COMMISSION_RATE } });
+
+      const cleanMethod = String(paymentMethod || '').toUpperCase();
+      if (['CASH', 'UPI', 'ONLINE'].includes(cleanMethod)) {
+        await tx.payment.create({
+          data: { bookingId: booking.id, method: cleanMethod, status: 'PENDING', amount: finalAmount },
+        });
+      }
       return booking;
     }, { timeout: 25000, maxWait: 10000 });
 
