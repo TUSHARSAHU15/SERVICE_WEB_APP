@@ -1,9 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Easing, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme';
 import { useLang } from '../i18n';
-import { useAuth } from '../../App';
+import { useAuth } from '../auth';
 import { PressScale, Reveal } from './Anim';
 
 const NATIVE = Platform.OS !== 'web';
@@ -33,6 +34,7 @@ function NavItem({ item, isActive, onPress }) {
 }
 
 export default function BottomNav({ navigation, active, owner = false }) {
+  const insets = useSafeAreaInsets();
   const { t } = useLang();
   const { user } = useAuth();
   const isOwner = owner || user?.role === 'OWNER';
@@ -70,7 +72,7 @@ export default function BottomNav({ navigation, active, owner = false }) {
   }
 
   return (
-    <Reveal from="down" delay={60} duration={360} style={styles.wrap}>
+    <Reveal from="down" delay={60} duration={360} style={[styles.wrap, Platform.OS !== 'web' && { paddingBottom: Math.max(insets.bottom + 6, 12) }]}>
       <View style={styles.bar}>
         {items.map(item => (
           <NavItem

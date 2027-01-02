@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { showAlert } from '../../alert';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, TextInput, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, TextInput, ScrollView, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
@@ -22,6 +23,7 @@ function shortTime(str) {
 const EMPTY_FORM = { name: '', phone: '', startTime: '10:00', endTime: '19:00', breakStart: '', breakEnd: '', bufferMin: '30' };
 
 export default function OwnerMistrisScreen({ route, navigation }) {
+  const insets = useSafeAreaInsets();
   const { t } = useLang();
   const { shopId, shopName } = route.params || {};
   const [mistris, setMistris] = useState([]);
@@ -31,9 +33,22 @@ export default function OwnerMistrisScreen({ route, navigation }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [holidayDraft, setHolidayDraft] = useState({});
+  const [slotDate, setSlotDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [slots, setSlots] = useState([]);
+  const [slotsOpen, setSlotsOpen] = useState(false);
+
+  async function loadSlots(d = slotDate) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.trim())) return;
+    try {
+      setSlots(await api(`/mistris/shop/${shopId}/slots?date=${d.trim()}`));
+    } catch (e) { /* ignore */ }
+  }
 
   async function load() {
-    try { setMistris(await api('/mistris/shop/' + shopId)); }
+    try {
+      setMistris(await api('/mistris/shop/' + shopId));
+      if (slotsOpen) await loadSlots();
+    }
     catch (e) { showAlert('Error', e.message); }
     finally { setLoading(false); }
   }
@@ -131,7 +146,7 @@ export default function OwnerMistrisScreen({ route, navigation }) {
   return (
     <View style={styles.container}>
       <ScreenHeader navigation={navigation} title={t('mistris')} subtitle={shopName} />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 30 }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: Platform.OS !== 'web' ? Math.max(insets.bottom + 20, 30) : 30 }} showsVerticalScrollIndicator={false}>
         <GradientButton
           label={formOpen ? t('cancel') : t('addMistri')}
           icon={formOpen ? 'close' : 'add'}
@@ -139,6 +154,68 @@ export default function OwnerMistrisScreen({ route, navigation }) {
           onPress={() => { if (formOpen) { setFormOpen(false); setEditId(null); } else openAdd(); }}
           style={{ marginBottom: 12 }}
         />
+
+        <TouchableOpacity
+          style={styles.slotToggle}
+          onPress={() => {
+            const next = !slotsOpen;
+            setSlotsOpen(next);
+            if (next) loadSlots();
+          }}
+        >
+          <Ionicons name="time-outline" size={16} color={colors.orangeDeep} />
+          <Text style={styles.slotToggleText}>{slotsOpen ? 'Hide Shop Slots' : 'View Shop Slots (Booked / Free)'}</Text>
+          <Ionicons name={slotsOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.orangeDeep} />
+        </TouchableOpacity>
+
+        {slotsOpen ? (
+          <View style={styles.slotsBox}>
+            <View style={styles.slotDateRow}>
+              <TextInput
+                style={[styles.input, { flex: 1, marginBottom: 0 }]}
+                value={slotDate}
+                onChangeText={setSlotDate}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor="#9AA69D"
+              />
+              <TouchableOpacity style={styles.slotRefreshBtn} onPress={() => loadSlots(slotDate)}>
+                <Ionicons name="refresh" size={16} color="#fff" />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.slotGrid}>
+              {slots.length === 0 ? <Text style={styles.hint}>No slots for this date</Text> : slots.map(sl => {
+                const free = sl.freeCount ?? (sl.status === 'FULL' ? 0 : 1);
+                const total = sl.totalCount ?? Math.max(free, 1);
+                const isFull = sl.status === 'FULL' || free === 0;
+                const isLow = !isFull && total > 1 && free / total <= 0.5;
+                return (
+                  <View
+                    key={sl.startTime}
+                    style={[
+                      styles.slotChip,
+                      isLow && styles.slotChipLow,
+                      isFull && styles.slotChipFull,
+                    ]}
+                  >
+                    <Text style={[styles.slotTime, isLow && { color: '#8A6400' }, isFull && { color: colors.red }]}>
+                      {shortTime(sl.startTime)}
+                    </Text>
+                    <Text style={[styles.slotCount, isLow && { color: '#8A6400' }, isFull && { color: colors.red }]}>
+                      {isFull ? 'FULL' : `${free}/${total} free`}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+            {slots.length > 0 ? (
+              <View style={styles.slotLegend}>
+                <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: colors.greenSoft, borderColor: '#C4E0BE' }]} /><Text style={styles.legendText}>Available</Text></View>
+                <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#FFF8E1', borderColor: '#F3DF9A' }]} /><Text style={styles.legendText}>Limited</Text></View>
+                <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#FDECEC', borderColor: '#F3C4C2' }]} /><Text style={styles.legendText}>Full</Text></View>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
 
         {formOpen ? (
           <Reveal from="up" duration={360} style={styles.form}>
@@ -284,4 +361,28 @@ const styles = StyleSheet.create({
   holidayAddRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
   addHolidayBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: colors.green, paddingHorizontal: 10, paddingVertical: 9, borderRadius: 10 },
   addHolidayText: { color: '#fff', fontSize: 11.5, fontWeight: '900' },
+  slotToggle: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.orangeSoft,
+    borderWidth: 1, borderColor: '#F5CE9F', borderRadius: 12, padding: 11, marginBottom: 12,
+  },
+  slotToggleText: { flex: 1, fontSize: 12.5, fontWeight: '800', color: colors.orangeDeep },
+  slotsBox: {
+    backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: colors.line,
+    padding: 12, marginBottom: 12,
+  },
+  slotDateRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 10 },
+  slotRefreshBtn: { width: 42, height: 42, borderRadius: 12, backgroundColor: colors.orange, alignItems: 'center', justifyContent: 'center' },
+  slotGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  slotChip: {
+    minWidth: '31%', flexGrow: 1, backgroundColor: colors.greenSoft, borderWidth: 1,
+    borderColor: '#C4E0BE', borderRadius: 10, paddingVertical: 7, paddingHorizontal: 8, alignItems: 'center',
+  },
+  slotChipLow: { backgroundColor: '#FFF8E1', borderColor: '#F3DF9A' },
+  slotChipFull: { backgroundColor: '#FDECEC', borderColor: '#F3C4C2' },
+  slotTime: { fontSize: 11.5, fontWeight: '900', color: colors.greenDeep },
+  slotCount: { fontSize: 10, fontWeight: '700', color: colors.green, marginTop: 1 },
+  slotLegend: { flexDirection: 'row', gap: 14, marginTop: 10 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legendDot: { width: 11, height: 11, borderRadius: 4, borderWidth: 1 },
+  legendText: { fontSize: 10.5, fontWeight: '700', color: colors.muted },
 });

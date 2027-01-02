@@ -1,13 +1,14 @@
 import React, { useCallback, useState } from 'react';
 import { showAlert } from '../../alert';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
 import { useLang } from '../../i18n';
 import { useFocusEffect } from '@react-navigation/native';
 import { colors, headerGradient, orangeGradient } from '../../theme';
-import { useAuth } from '../../../App';
+import { useAuth } from '../../auth';
 import { BrandMark } from '../../components/BrandLogo';
 import NotificationBell from '../../components/NotificationBell';
 import BottomNav from '../../components/BottomNav';
@@ -24,6 +25,7 @@ function formatTime(str) {
 }
 
 export default function OwnerHomeScreen({ navigation }) {
+  const insets = useSafeAreaInsets();
   const { t } = useLang();
   const { user } = useAuth();
   const [shops, setShops] = useState([]);
@@ -39,7 +41,7 @@ export default function OwnerHomeScreen({ navigation }) {
       ]);
       setShops(s);
       setBookings(b);
-    } catch (e) { /* ignore */ }
+    } catch (e) { showAlert('Error', e.message); }
     finally { setLoading(false); }
   }
 
@@ -74,7 +76,7 @@ export default function OwnerHomeScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <LinearGradient colors={headerGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.top}>
+      <LinearGradient colors={headerGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.top, { paddingTop: Platform.OS === 'web' ? 18 : Math.max(insets.top + 10, 44) }]}>
         <View style={styles.topRow}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <BrandMark size={34} />
@@ -101,7 +103,7 @@ export default function OwnerHomeScreen({ navigation }) {
               <Pulse min={0.94} max={1.06} duration={900}>
                 <View style={styles.newPill}>
                   <Ionicons name="flash" size={11} color="#fff" />
-                  <Text style={styles.newPillText}>{t('newBooking')}</Text>
+                  <Text style={styles.newPillText}>{t('newBooking')}{pendingList.length > 1 ? ` (${pendingList.length})` : ''}</Text>
                 </View>
               </Pulse>
             </View>

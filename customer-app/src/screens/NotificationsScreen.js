@@ -1,9 +1,11 @@
 import React, { useCallback, useState } from 'react';
 import { showAlert } from '../alert';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, Platform, RefreshControl } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
+import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { colors } from '../theme';
 import ScreenHeader from '../components/ScreenHeader';
@@ -20,16 +22,19 @@ function categoryMeta(cat) {
 }
 
 export default function NotificationsScreen({ navigation }) {
+  const insets = useSafeAreaInsets();
+  const { user } = useAuth();
   const { t } = useLang();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   async function load() {
     try {
       const list = await api('/notifications');
       setItems(Array.isArray(list) ? list : []);
     } catch (e) { showAlert('Error', e.message); }
-    finally { setLoading(false); }
+    finally { setLoading(false); setRefreshing(false); }
   }
 
   useFocusEffect(useCallback(() => {
@@ -38,10 +43,14 @@ export default function NotificationsScreen({ navigation }) {
     return () => clearInterval(timer);
   }, []));
 
-  async function markRead(n) {
-    if (n.isRead) return;
-    setItems(prev => prev.map(x => (x.id === n.id ? { ...x, isRead: true } : x)));
-    try { await api('/notifications/' + n.id + '/read', { method: 'POST' }); } catch (e) { /* ignore */ }
+  async function openNotif(n) {
+    if (!n.isRead) {
+      setItems(prev => prev.map(x => (x.id === n.id ? { ...x, isRead: true } : x)));
+      api('/notifications/' + n.id + '/read', { method: 'POST' }).catch(() => {});
+    }
+    const d = n.data || {};
+    if (d.chatId) navigation.navigate('Chat', { chatId: d.chatId });
+    else if (d.bookingId) navigation.navigate(user?.role === 'OWNER' ? 'OwnerBookings' : 'MyBookings');
   }
 
   async function markAllRead() {
@@ -86,14 +95,15 @@ export default function NotificationsScreen({ navigation }) {
       ) : (
         <FlatList
           style={{ flex: 1 }}
-          contentContainerStyle={{ padding: 14, paddingBottom: 24 }}
+          contentContainerStyle={{ padding: 14, paddingBottom: Platform.OS !== 'web' ? Math.max(insets.bottom + 20, 24) : 24 }}
           data={items}
           keyExtractor={n => n.id}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} colors={[colors.orange]} />}
           renderItem={({ item: n, index }) => {
             const meta = categoryMeta(n.category || n.type);
             return (
               <Reveal delay={Math.min(index, 7) * 50} from="up">
-              <PressScale style={[styles.card, !n.isRead && styles.cardUnread]} activeScale={0.98} onPress={() => markRead(n)}>
+              <PressScale style={[styles.card, !n.isRead && styles.cardUnread]} activeScale={0.98} onPress={() => openNotif(n)}>
                 <View style={[styles.ico, { backgroundColor: meta.bg }]}>
                   <Ionicons name={meta.icon} size={20} color={meta.color} />
                 </View>

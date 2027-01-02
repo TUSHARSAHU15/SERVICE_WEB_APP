@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { showAlert } from '../alert';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Image, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Image, ActivityIndicator, Alert, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { api, apiForm, fileUrl } from '../api';
-import { useAuth } from '../../App';
+import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { colors, greenGradient, orangeGradient } from '../theme';
 import ScreenHeader from '../components/ScreenHeader';
@@ -21,15 +22,20 @@ const DOC_TYPES = [
 
 function appendPhoto(form, field, asset, fallbackName) {
   if (!asset) return;
-  if (asset.file) {
+  if (Platform.OS === 'web' && asset.file) {
     // Web: ImagePicker gives a File object.
     form.append(field, asset.file, asset.file.name || asset.fileName || fallbackName);
   } else {
-    form.append(field, { uri: asset.uri, name: asset.fileName || fallbackName, type: asset.mimeType || 'image/jpeg' });
+    form.append(field, {
+      uri: String(asset.uri),
+      name: String(asset.fileName || fallbackName),
+      type: String(asset.mimeType || 'image/jpeg'),
+    });
   }
 }
 
 export default function KycScreen({ navigation }) {
+  const insets = useSafeAreaInsets();
   const { user, setUser, signOut } = useAuth();
   const { lang, setLang, t } = useLang();
   const [kyc, setKyc] = useState(null);
@@ -87,7 +93,7 @@ export default function KycScreen({ navigation }) {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) { showAlert(t('kycTitle'), t('kycPermission')); return; }
-      const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7 });
+      const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
       if (res.canceled) return;
       setter(res.assets[0]);
     } catch (e) { showAlert(t('kycTitle'), e.message); }
@@ -142,7 +148,7 @@ export default function KycScreen({ navigation }) {
       {loading ? (
         <ActivityIndicator style={{ marginTop: 40 }} color={colors.orange} />
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 28 }} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: Math.max(insets.bottom + 24, 28) }} showsVerticalScrollIndicator={false}>
           {status === 'PENDING' && (
             <Reveal from="zoom" duration={460} style={styles.statusCard}>
               <Pulse min={0.95} max={1.05} duration={1300}>

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { showAlert } from '../../alert';
-import { View, Text, StyleSheet, ActivityIndicator, TextInput, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TextInput, ScrollView, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
 import { useLang } from '../../i18n';
@@ -10,6 +11,7 @@ import { GradientButton, InfoStrip } from '../../components/UI';
 import { Reveal } from '../../components/Anim';
 
 export default function OwnerNotifyScreen({ route, navigation }) {
+  const insets = useSafeAreaInsets();
   const { t } = useLang();
   const { shopId, shopName } = route.params || {};
   const [booking, setBooking] = useState('');
@@ -58,7 +60,7 @@ export default function OwnerNotifyScreen({ route, navigation }) {
   return (
     <View style={styles.container}>
       <ScreenHeader navigation={navigation} title={t('notifyTemplates')} subtitle={shopName} />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 30 }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: Platform.OS !== 'web' ? Math.max(insets.bottom + 20, 30) : 30 }} showsVerticalScrollIndicator={false}>
         {loading ? <ActivityIndicator style={{ marginTop: 24 }} color={colors.orange} /> : (
           <>
             <InfoStrip icon="information-circle" text={t('notifyTemplatesSub')} tone="orange" style={{ marginBottom: 10 }} />

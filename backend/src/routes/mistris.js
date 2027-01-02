@@ -19,7 +19,7 @@ router.get('/shop/:shopId', authRequired, requireRole('OWNER'), async (req, res)
   const shop = await prisma.shop.findUnique({ where: { id: req.params.shopId } });
   if (!shop || shop.ownerId !== req.user.userId) return res.status(403).json({ error: 'Forbidden' });
   const mistris = await prisma.mistri.findMany({
-    where: { shopId: shop.id },
+    where: { shopId: shop.id, isActive: true },
     include: { holidays: { orderBy: { date: 'asc' } } },
     orderBy: { createdAt: 'asc' },
   });

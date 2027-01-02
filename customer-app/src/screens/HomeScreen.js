@@ -1,9 +1,10 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { showAlert } from '../alert';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator,
-  ScrollView, Modal, Alert,
+  ScrollView, Modal, Alert, Platform, KeyboardAvoidingView, RefreshControl,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -12,7 +13,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { colors, headerGradient } from '../theme';
 import { loadLocation, saveLocation } from '../location';
 import { serviceIcon, toneAt } from '../icons';
-import LocationPicker from '../components/LocationPicker';
+import LocationPicker, { detectCurrentLocation } from '../components/LocationPicker';
 import { BrandMark, Wordmark } from '../components/BrandLogo';
 import BottomNav from '../components/BottomNav';
 import NotificationBell from '../components/NotificationBell';
@@ -22,6 +23,7 @@ import { Reveal, PressScale, Pulse } from '../components/Anim';
 const RANGE_OPTIONS = [1, 2, 5, 10, 20, 50];
 
 export default function HomeScreen({ navigation }) {
+  const insets = useSafeAreaInsets();
   const { t, lang } = useLang();
   const [shops, setShops] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -36,15 +38,32 @@ export default function HomeScreen({ navigation }) {
   const [lng, setLng] = useState('');
   const [radius, setRadius] = useState('20');
   const [pendingRange, setPendingRange] = useState(20);
+  const [detectingLoc, setDetectingLoc] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const autoDetectTried = useRef(false);
 
   async function refreshLocation() {
-    const loc = await loadLocation();
+    let loc = await loadLocation();
+    const needsDetect = loc.lat == null || loc.lng == null || !loc.label || loc.label === 'My area' || loc.label === 'Nearby area';
+    if (needsDetect && !autoDetectTried.current) {
+      autoDetectTried.current = true;
+      setDetectingLoc(true);
+      try {
+        const detected = await detectCurrentLocation();
+        loc = await saveLocation({ ...loc, label: detected.label, lat: detected.lat, lng: detected.lng });
+        api('/auth/profile', {
+          method: 'PUT',
+          body: JSON.stringify({ locationLabel: loc.label, latitude: loc.lat, longitude: loc.lng, radiusKm: loc.radiusKm }),
+        }).catch(() => {});
+      } catch (e) { /* user denied or GPS unavailable; keep default */ }
+      finally { setDetectingLoc(false); }
+    }
     setLocation(loc);
-    setLocLabel(loc.label);
-    setRadius(String(loc.radiusKm));
-    setLat(String(loc.lat));
-    setLng(String(loc.lng));
-    setPendingRange(Math.round(loc.radiusKm));
+    setLocLabel(loc.label || '');
+    setRadius(String(loc.radiusKm ?? 20));
+    setLat(loc.lat != null ? String(loc.lat) : '');
+    setLng(loc.lng != null ? String(loc.lng) : '');
+    setPendingRange(Math.round(loc.radiusKm ?? 20));
   }
 
   useFocusEffect(useCallback(() => {
@@ -58,10 +77,10 @@ export default function HomeScreen({ navigation }) {
       const params = new URLSearchParams();
       if (query) params.set('q', query);
       if (catId) params.set('categoryId', catId);
-      if (loc) {
+      if (loc && loc.lat != null && loc.lng != null) {
         params.set('lat', loc.lat);
         params.set('lng', loc.lng);
-        params.set('radius', loc.radiusKm);
+        if (loc.radiusKm != null) params.set('radius', loc.radiusKm);
       }
       const data = await api('/shops?' + params.toString());
       setShops(data);
@@ -79,18 +98,31 @@ export default function HomeScreen({ navigation }) {
   const catName = selectedCat ? (lang === 'hi' && selectedCat.nameHi ? selectedCat.nameHi : selectedCat.name) : '';
 
   function openModal() {
+    setLocLabel(location?.label || '');
+    setLat(location?.lat != null ? String(location.lat) : '');
+    setLng(location?.lng != null ? String(location.lng) : '');
+    setRadius(String(location?.radiusKm ?? 20));
     setPendingRange(Math.round(location?.radiusKm || 20));
     setEditOpen(true);
   }
 
-  async function saveLoc() {
+  async function saveLoc(override) {
     const km = parseFloat(radius) || 20;
+    const rawLabel = override?.label !== undefined ? override.label : locLabel;
+    const rawLat = override?.lat !== undefined ? override.lat : lat;
+    const rawLng = override?.lng !== undefined ? override.lng : lng;
+    const parsedLat = rawLat !== '' && rawLat != null && !isNaN(parseFloat(rawLat)) ? parseFloat(rawLat) : null;
+    const parsedLng = rawLng !== '' && rawLng != null && !isNaN(parseFloat(rawLng)) ? parseFloat(rawLng) : null;
     const v = await saveLocation({
-      label: locLabel.trim() || 'My area',
-      lat: parseFloat(lat) || 21.209,
-      lng: parseFloat(lng) || 81.378,
+      label: String(rawLabel || '').trim() || 'Nearby area',
+      lat: parsedLat,
+      lng: parsedLng,
       radiusKm: km,
     });
+    api('/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify({ locationLabel: v.label, latitude: v.lat, longitude: v.lng, radiusKm: v.radiusKm }),
+    }).catch(() => {});
     setLocation(v);
     setPendingRange(Math.round(v.radiusKm));
     setEditOpen(false);
@@ -100,6 +132,18 @@ export default function HomeScreen({ navigation }) {
   async function applyRange() {
     const v = await saveLocation({ ...(location || {}), radiusKm: pendingRange });
     setLocation(v);
+    api('/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify({ radiusKm: v.radiusKm }),
+    }).catch(() => {});
+  }
+
+  async function onRefresh() {
+    setRefreshing(true);
+    try {
+      await api('/shops/categories').then(setCategories).catch(() => {});
+      if (categoryId || qSubmitted) await loadShops(categoryId, location, qSubmitted ? q.trim() : '');
+    } finally { setRefreshing(false); }
   }
 
   function submitSearch() {
@@ -161,9 +205,14 @@ export default function HomeScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: 24 }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.orange]} />}
+      >
         {!showResults ? (
-          <View style={styles.page}>
+          <View style={[styles.page, Platform.OS !== 'web' && { paddingTop: Math.max(insets.top + 8, 16) }]}>
             <Reveal from="up">
             <View style={styles.topRow}>
               <PressScale style={styles.locBtn} onPress={openModal} activeScale={0.97}>
@@ -171,8 +220,10 @@ export default function HomeScreen({ navigation }) {
                   <Ionicons name="location" size={19} color={colors.green} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.locTitle} numberOfLines={1}>{location?.label || t('nearbyArea')}</Text>
-                  <Text style={styles.locSub} numberOfLines={1}>{t('nearbyState')}</Text>
+                  <Text style={styles.locTitle} numberOfLines={1}>
+                    {detectingLoc ? 'Detecting location…' : (location?.label || t('nearbyArea'))}
+                  </Text>
+                  <Text style={styles.locSub} numberOfLines={1}>Tap to change area</Text>
                 </View>
               </PressScale>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -210,9 +261,14 @@ export default function HomeScreen({ navigation }) {
                 onSubmitEditing={submitSearch}
               />
               {q ? (
-                <TouchableOpacity onPress={() => setQ('')}>
-                  <Ionicons name="close-circle" size={18} color="#B4BDB6" />
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <TouchableOpacity onPress={() => setQ('')}>
+                    <Ionicons name="close-circle" size={18} color="#B4BDB6" />
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.searchGoBtn} onPress={submitSearch}>
+                    <Ionicons name="arrow-forward" size={15} color="#fff" />
+                  </TouchableOpacity>
+                </View>
               ) : null}
             </View>
             </Reveal>
@@ -261,7 +317,7 @@ export default function HomeScreen({ navigation }) {
             </View>
           </View>
         ) : (
-          <View style={styles.page}>
+          <View style={[styles.page, Platform.OS !== 'web' && { paddingTop: Math.max(insets.top + 8, 16) }]}>
             <Reveal from="right">
             <View style={styles.catHeader}>
               <TouchableOpacity style={styles.backCircle} onPress={closeResults}>
@@ -312,7 +368,6 @@ export default function HomeScreen({ navigation }) {
               <View style={styles.rangeRow}>
                 <View style={styles.rangeDisplay}>
                   <Text style={styles.rangeDisplayNum}>{pendingRange} KM</Text>
-                  <Ionicons name="create-outline" size={16} color={colors.green} />
                 </View>
                 <TouchableOpacity style={styles.showBtn} onPress={applyRange}>
                   <Text style={styles.showBtnText}>{t('show')}</Text>
@@ -357,29 +412,32 @@ export default function HomeScreen({ navigation }) {
 
       <BottomNav navigation={navigation} active="home" />
 
-      <Modal visible={editOpen} animationType="slide" transparent onRequestClose={() => setEditOpen(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
+      <Modal visible={editOpen} animationType="slide" transparent statusBarTranslucent onRequestClose={() => setEditOpen(false)}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
+          <View style={[styles.modalSheet, Platform.OS !== 'web' && { paddingBottom: Math.max(insets.bottom + 16, 24) }]}>
             <View style={styles.handle} />
             <View style={styles.modalHead}>
               <Text style={styles.modalTitle}>{t('editLocation')}</Text>
-              <TouchableOpacity onPress={() => setEditOpen(false)}>
-                <Ionicons name="close" size={22} color={colors.muted} />
+              <TouchableOpacity onPress={() => setEditOpen(false)} style={styles.closeModalBtn}>
+                <Ionicons name="close" size={20} color={colors.muted} />
               </TouchableOpacity>
             </View>
+            <ScrollView style={{ flexGrow: 0 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 12 }}>
             <LocationPicker
               label={locLabel}
               lat={lat}
               lng={lng}
-              onChange={({ label: l, lat: la, lng: lo }) => {
+              autoDetect={false}
+              onChange={({ label: l, lat: la, lng: lo, autoSave }) => {
                 setLocLabel(l || '');
                 setLat(la != null ? String(la) : '');
                 setLng(lo != null ? String(lo) : '');
+                if (autoSave) saveLoc({ label: l, lat: la, lng: lo });
               }}
               t={t}
             />
-            <Text style={styles.label}>{t('rangeKm')}</Text>
-            <View style={styles.chipRow}>
+            <Text style={[styles.label, { marginTop: 16 }]}>{t('rangeKm')}</Text>
+            <View style={[styles.chipRow, { gap: 8 }]}>
               {RANGE_OPTIONS.map(km => {
                 const active = String(km) === String(radius);
                 return (
@@ -393,10 +451,10 @@ export default function HomeScreen({ navigation }) {
                 );
               })}
             </View>
-            <TextInput style={styles.input} value={radius} onChangeText={setRadius} keyboardType="numeric" />
-            <GradientButton label={t('saveChanges')} onPress={saveLoc} style={{ marginTop: 16 }} />
+            <GradientButton label={t('saveChanges')} onPress={saveLoc} style={{ marginTop: 20 }} />
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -420,6 +478,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff', borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, marginTop: 10,
   },
   searchInput: { flex: 1, fontSize: 13.5, color: colors.ink, paddingVertical: 0 },
+  searchGoBtn: { width: 28, height: 28, borderRadius: 9, backgroundColor: colors.orange, alignItems: 'center', justifyContent: 'center' },
   promo: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, padding: 12, marginTop: 12 },
   promoIco: { width: 38, height: 38, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' },
   promoTitle: { color: '#fff', fontSize: 13, fontWeight: '900' },
@@ -479,11 +538,12 @@ const styles = StyleSheet.create({
   emptyIco: { width: 58, height: 58, borderRadius: 29, backgroundColor: colors.orangeSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   emptyTitle: { fontSize: 14.5, fontWeight: '900', color: colors.ink },
   emptyHint: { fontSize: 11.5, color: colors.muted, marginTop: 4, textAlign: 'center' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' },
-  modalSheet: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 18, paddingBottom: 26 },
-  handle: { width: 42, height: 4, borderRadius: 2, backgroundColor: '#D9DFD4', alignSelf: 'center', marginBottom: 12 },
-  modalHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  modalTitle: { fontSize: 17, fontWeight: '900', color: colors.ink },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  modalSheet: { width: '100%', backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24, maxHeight: '90%' },
+  handle: { width: 42, height: 4, borderRadius: 2, backgroundColor: '#D9DFD4', alignSelf: 'center', marginBottom: 14 },
+  modalHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  modalTitle: { fontSize: 18, fontWeight: '900', color: colors.ink },
+  closeModalBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#F4F6F1', alignItems: 'center', justifyContent: 'center' },
   label: { fontWeight: '800', marginTop: 10, marginBottom: 5, color: colors.muted, fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.4 },
   input: { borderWidth: 1.4, borderColor: colors.line, borderRadius: 12, padding: 11, backgroundColor: '#fff', color: colors.ink, fontSize: 13.5 },
 });

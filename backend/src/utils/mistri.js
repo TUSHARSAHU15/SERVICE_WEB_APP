@@ -52,18 +52,19 @@ async function ensureDefaultMistri(shop, db = prisma) {
   });
 }
 
-function isMistriFree(mistri, slotMin, slotDate, bookings, dateStr) {
+function isMistriFree(mistri, slotMin, slotDate, bookings, dateStr, durationMin = SLOT_MIN) {
   const holidayDates = (mistri.holidays || []).map((h) => dateKey(h.date));
   if (holidayDates.includes(dateStr)) return false;
 
+  const span = Math.max(SLOT_MIN, durationMin || SLOT_MIN);
   const startMin = toMin(mistri.startTime || '10:00');
   const endMin = toMin(mistri.endTime || '19:00');
-  if (slotMin < startMin || slotMin + SLOT_MIN > endMin) return false;
+  if (slotMin < startMin || slotMin + span > endMin) return false;
 
   if (mistri.breakStart && mistri.breakEnd) {
     const bStart = toMin(mistri.breakStart);
     const bEnd = toMin(mistri.breakEnd);
-    if (slotMin < bEnd && slotMin + SLOT_MIN > bStart) return false;
+    if (slotMin < bEnd && slotMin + span > bStart) return false;
   }
 
   if (mistri.bufferUntil && slotDate < new Date(mistri.bufferUntil)) return false;
@@ -72,7 +73,7 @@ function isMistriFree(mistri, slotMin, slotDate, bookings, dateStr) {
     if (b.mistriId !== mistri.id) return false;
     const bs = toMin(b.startTime);
     const be = bs + SLOT_MIN + (b.extendedMin || 0);
-    return slotMin < be && slotMin + SLOT_MIN > bs;
+    return slotMin < be && slotMin + span > bs;
   });
   if (busy) return false;
 
@@ -80,9 +81,17 @@ function isMistriFree(mistri, slotMin, slotDate, bookings, dateStr) {
 }
 
 // Returns shop level slot list plus the eligible mistri list per time.
-async function getSlotAvailability(shop, dateStrIn, db = prisma) {
+async function getSlotAvailability(shop, dateStrIn, db = prisma, durationMin = SLOT_MIN) {
   const dateStr = dateKey(dateStrIn);
   const day = parseDate(dateStr);
+  if (shop.temporarilyClosed || shop.isBlocked || !shop.isActive) {
+    return { date: dateStr, slots: [], eligibleByTime: {}, mistris: [] };
+  }
+  const shopAvail = await db.shopAvailability.findUnique({ where: { shopId_date: { shopId: shop.id, date: day } } });
+  if (shopAvail && shopAvail.isHoliday) {
+    return { date: dateStr, slots: [], eligibleByTime: {}, mistris: [] };
+  }
+
   await ensureDefaultMistri(shop, db);
 
   const [mistris, bookings] = await Promise.all([
@@ -108,13 +117,15 @@ async function getSlotAvailability(shop, dateStrIn, db = prisma) {
   }
   if (closeMin <= openMin) closeMin = openMin + 30;
 
+  const now = new Date();
   const slots = [];
   const eligibleByTime = {};
   for (let t = openMin; t + SLOT_MIN <= closeMin; t += SLOT_MIN) {
     const startTime = toTime(t);
     const endTime = toTime(t + SLOT_MIN);
     const slotDate = slotDateTime(dateStr, startTime);
-    const eligible = mistris.filter((m) => isMistriFree(m, t, slotDate, bookings, dateStr));
+    if (slotDate <= now) continue;
+    const eligible = mistris.filter((m) => isMistriFree(m, t, slotDate, bookings, dateStr, durationMin));
     eligibleByTime[startTime] = eligible;
     slots.push({
       id: `${dateStr}|${startTime}`,

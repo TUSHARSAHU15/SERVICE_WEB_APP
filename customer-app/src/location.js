@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const KEY = 'app_location';
-const DEFAULT = { label: 'Bhilai', lat: 21.209, lng: 81.378, radiusKm: 20 };
+const DEFAULT = { label: 'Nearby area', lat: null, lng: null, radiusKm: 20 };
 
 export async function loadLocation() {
   try {

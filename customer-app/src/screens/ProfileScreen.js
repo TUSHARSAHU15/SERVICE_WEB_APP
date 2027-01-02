@@ -1,23 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { showAlert } from '../alert';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
-import { useAuth } from '../../App';
+import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { colors, greenGradient } from '../theme';
 import { loadLocation, saveLocation } from '../location';
 import LocationPicker from '../components/LocationPicker';
 import ScreenHeader from '../components/ScreenHeader';
 import BottomNav from '../components/BottomNav';
-import { GradientButton, Avatar, OutlineButton } from '../components/UI';
-import { Reveal, PressScale, Pulse } from '../components/Anim';
+import { GradientButton, Avatar, OutlineButton, StatusPill } from '../components/UI';
+import { Reveal, Pulse } from '../components/Anim';
 
 const RANGE_OPTIONS = [2, 5, 10, 20, 50];
 
 export default function ProfileScreen({ navigation }) {
   const { user, setUser, signOut } = useAuth();
   const { lang, setLang, t } = useLang();
+  const isOwner = user?.role === 'OWNER';
+
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');
   const [phone] = useState(user?.phone || '');
@@ -37,14 +39,15 @@ export default function ProfileScreen({ navigation }) {
   }, [user]);
 
   useEffect(() => {
+    if (isOwner) return;
     (async () => {
       const loc = await loadLocation();
-      if (!locationLabel) setLocationLabel(loc.label);
-      if (!lat) setLat(String(loc.lat));
-      if (!lng) setLng(String(loc.lng));
-      if (!radius) setRadius(String(loc.radiusKm));
+      if (!locationLabel && loc.label) setLocationLabel(loc.label);
+      if (!lat && loc.lat != null) setLat(String(loc.lat));
+      if (!lng && loc.lng != null) setLng(String(loc.lng));
+      if (loc.radiusKm != null) setRadius(String(loc.radiusKm));
     })();
-  }, []);
+  }, [isOwner]);
 
   async function save() {
     setSaving(true);
@@ -53,21 +56,30 @@ export default function ProfileScreen({ navigation }) {
         name: name.trim() || null,
         email: email.trim() || null,
         language: lang,
-        locationLabel: locationLabel.trim() || null,
-        latitude: lat ? parseFloat(lat) : null,
-        longitude: lng ? parseFloat(lng) : null,
-        radiusKm: radius ? parseFloat(radius) : 20,
       };
+      if (!isOwner) {
+        payload.locationLabel = locationLabel.trim() || null;
+        payload.latitude = lat && !isNaN(parseFloat(lat)) ? parseFloat(lat) : null;
+        payload.longitude = lng && !isNaN(parseFloat(lng)) ? parseFloat(lng) : null;
+        payload.radiusKm = radius && !isNaN(parseFloat(radius)) ? parseFloat(radius) : 20;
+      }
       const updated = await api('/auth/profile', { method: 'PUT', body: JSON.stringify(payload) });
-      setUser(updated);
-      await saveLocation({ label: locationLabel.trim() || 'My area', lat: payload.latitude ?? 21.209, lng: payload.longitude ?? 81.378, radiusKm: payload.radiusKm });
+      setUser(prev => ({ ...prev, ...updated, kyc: updated.kyc || prev?.kyc }));
+      if (!isOwner) {
+        await saveLocation({
+          label: locationLabel.trim() || 'Nearby area',
+          lat: payload.latitude,
+          lng: payload.longitude,
+          radiusKm: payload.radiusKm,
+        });
+      }
       showAlert(t('save'), t('profileUpdated'));
     } catch (e) { showAlert('Error', e.message); }
     finally { setSaving(false); }
   }
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHeader navigation={navigation} title={t('profileTitle')} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
         <Reveal from="zoom" duration={460} style={styles.heroCard}>
@@ -75,11 +87,11 @@ export default function ProfileScreen({ navigation }) {
             <Avatar name={name || phone || 'U'} size={62} bg={colors.orange} />
           </Pulse>
           <View style={{ flex: 1 }}>
-            <Text style={styles.heroName} numberOfLines={1}>{name || t('customer')}</Text>
+            <Text style={styles.heroName} numberOfLines={1}>{name || (isOwner ? t('provider') : t('customer'))}</Text>
             <Text style={styles.heroPhone}>{phone ? '+91 ' + phone : ''}</Text>
             <View style={styles.rolePill}>
-              <Ionicons name={user?.role === 'OWNER' ? 'construct' : 'person'} size={11} color={colors.greenDeep} />
-              <Text style={styles.rolePillText}>{user?.role === 'OWNER' ? t('provider') : t('customer')}</Text>
+              <Ionicons name={isOwner ? 'construct' : 'person'} size={11} color={colors.greenDeep} />
+              <Text style={styles.rolePillText}>{isOwner ? t('provider') : t('customer')}</Text>
             </View>
           </View>
         </Reveal>
@@ -109,35 +121,53 @@ export default function ProfileScreen({ navigation }) {
           </View>
         </Reveal>
 
-        <Reveal delay={180} from="up" style={styles.card}>
-          <View style={styles.cardHead}>
-            <Ionicons name="location" size={17} color={colors.green} />
-            <Text style={styles.cardTitle}>{t('locationRange')}</Text>
-          </View>
-          <LocationPicker
-            label={locationLabel}
-            lat={lat}
-            lng={lng}
-            onChange={({ label: l, lat: la, lng: lo }) => {
-              setLocationLabel(l || '');
-              setLat(la != null ? String(la) : '');
-              setLng(lo != null ? String(lo) : '');
-            }}
-            t={t}
-          />
-          <Text style={styles.label}>{t('rangeKm')}</Text>
-          <View style={styles.chipRow}>
-            {RANGE_OPTIONS.map(km => {
-              const active = String(km) === String(radius);
-              return (
-                <TouchableOpacity key={km} style={[styles.chip, active && styles.chipActive]} onPress={() => setRadius(String(km))}>
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{km} KM</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-          <TextInput style={styles.input} value={radius} onChangeText={setRadius} keyboardType="numeric" placeholder="20" placeholderTextColor="#9AA69D" />
-        </Reveal>
+        {isOwner ? (
+          <Reveal delay={180} from="up" style={styles.card}>
+            <View style={styles.cardHead}>
+              <Ionicons name="shield-checkmark" size={17} color={colors.green} />
+              <Text style={styles.cardTitle}>Partner Account</Text>
+            </View>
+            <View style={styles.partnerRow}>
+              <Text style={styles.partnerLabel}>KYC Verification</Text>
+              <StatusPill status={user?.kyc?.status === 'APPROVED' ? 'CONFIRMED' : 'PENDING'} label={user?.kyc?.status || 'PENDING'} />
+            </View>
+            <TouchableOpacity style={styles.shopLinkBtn} onPress={() => navigation.navigate('OwnerShops')}>
+              <Ionicons name="storefront-outline" size={16} color={colors.orangeDeep} />
+              <Text style={styles.shopLinkText}>Manage {t('myShops')} & Shop Locations</Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.orangeDeep} />
+            </TouchableOpacity>
+          </Reveal>
+        ) : (
+          <Reveal delay={180} from="up" style={styles.card}>
+            <View style={styles.cardHead}>
+              <Ionicons name="location" size={17} color={colors.green} />
+              <Text style={styles.cardTitle}>{t('locationRange')}</Text>
+            </View>
+            <LocationPicker
+              label={locationLabel}
+              lat={lat}
+              lng={lng}
+              onChange={({ label: l, lat: la, lng: lo }) => {
+                setLocationLabel(l || '');
+                setLat(la != null ? String(la) : '');
+                setLng(lo != null ? String(lo) : '');
+              }}
+              t={t}
+            />
+            <Text style={styles.label}>{t('rangeKm')}</Text>
+            <View style={styles.chipRow}>
+              {RANGE_OPTIONS.map(km => {
+                const active = String(km) === String(radius);
+                return (
+                  <TouchableOpacity key={km} style={[styles.chip, active && styles.chipActive]} onPress={() => setRadius(String(km))}>
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{km} KM</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <TextInput style={styles.input} value={radius} onChangeText={setRadius} keyboardType="numeric" placeholder="20" placeholderTextColor="#9AA69D" />
+          </Reveal>
+        )}
 
         <Reveal delay={260} from="up">
         <GradientButton label={t('save')} icon="checkmark-circle" gradient={greenGradient} loading={saving} onPress={save} style={{ marginTop: 4 }} />
@@ -146,8 +176,8 @@ export default function ProfileScreen({ navigation }) {
         <OutlineButton label={t('logout')} icon="log-out-outline" color={colors.red} onPress={signOut} style={{ marginTop: 10, borderColor: '#F0C3C1', backgroundColor: '#FFF6F6' }} />
         </Reveal>
       </ScrollView>
-      <BottomNav navigation={navigation} active="profile" />
-    </View>
+      <BottomNav navigation={navigation} active="profile" owner={isOwner} />
+    </KeyboardAvoidingView>
   );
 }
 
@@ -181,4 +211,11 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: colors.green, borderColor: colors.green },
   chipText: { fontSize: 11.5, fontWeight: '800', color: colors.ink },
   chipTextActive: { color: '#fff' },
+  partnerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, marginBottom: 10 },
+  partnerLabel: { fontSize: 13, fontWeight: '700', color: colors.ink },
+  shopLinkBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.orangeSoft,
+    borderWidth: 1.2, borderColor: '#F5CE9F', borderRadius: 12, padding: 12,
+  },
+  shopLinkText: { flex: 1, fontSize: 13, fontWeight: '800', color: colors.orangeDeep },
 });

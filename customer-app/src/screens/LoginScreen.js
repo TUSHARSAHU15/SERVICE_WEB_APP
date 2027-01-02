@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { showAlert } from '../alert';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { api, setToken, getDeviceId } from '../api';
-import { useAuth } from '../../App';
+import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { colors, brandGradient, greenGradient } from '../theme';
 import { BrandMark, Wordmark } from '../components/BrandLogo';
@@ -27,6 +28,7 @@ function isWeakPin(pin) {
 }
 
 export default function LoginScreen() {
+  const insets = useSafeAreaInsets();
   const { setUser } = useAuth();
   const { t } = useLang();
   const [phone, setPhone] = useState('');
@@ -233,8 +235,8 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.cream }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 30 }} showsVerticalScrollIndicator={false}>
-        <LinearGradient colors={heroGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+      <ScrollView contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + 24, 30) }} showsVerticalScrollIndicator={false}>
+        <LinearGradient colors={heroGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, Platform.OS !== 'web' && { paddingTop: Math.max(insets.top + 12, 48) }]}>
           <Reveal from="zoom" duration={600}>
             <Pulse min={0.97} max={1.03} duration={1500}>
               <View style={styles.logoWrap}>

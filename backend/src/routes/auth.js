@@ -22,6 +22,12 @@ function roleLabel(role) {
   return role === 'OWNER' ? 'a service provider' : 'a customer';
 }
 
+function safeUser(user) {
+  if (!user) return null;
+  const { pinHash, pushToken, ...rest } = user;
+  return rest;
+}
+
 function userPayload(user) {
   return { id: user.id, phone: user.phone, name: user.name, role: user.role };
 }
@@ -272,22 +278,43 @@ router.post('/reset-pin', async (req, res) => {
 router.put('/profile', require('../middleware/auth').authRequired, async (req, res) => {
   const { name, email, language, avatarUrl, locationLabel, latitude, longitude, radiusKm } = req.body;
   const data = {};
-  if (name !== undefined) data.name = name;
-  if (email !== undefined) data.email = email;
-  if (language !== undefined) data.language = language;
+  if (name !== undefined) data.name = name ? String(name).trim() : null;
+  if (email !== undefined) {
+    const cleanEmail = email ? String(email).trim() : null;
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Invalid email address' });
+    }
+    data.email = cleanEmail;
+  }
+  if (language !== undefined) {
+    if (!['en', 'hi'].includes(language)) return res.status(400).json({ error: 'Invalid language' });
+    data.language = language;
+  }
   if (avatarUrl !== undefined) data.avatarUrl = avatarUrl;
   if (locationLabel !== undefined) data.locationLabel = locationLabel;
-  if (latitude !== undefined) data.latitude = latitude === null ? null : Number(latitude);
-  if (longitude !== undefined) data.longitude = longitude === null ? null : Number(longitude);
-  if (radiusKm !== undefined) data.radiusKm = radiusKm === null ? 20 : Number(radiusKm);
-  const user = await prisma.user.update({ where: { id: req.user.userId }, data });
-  res.json(user);
+  if (latitude !== undefined) {
+    const la = latitude === null ? null : Number(latitude);
+    if (la !== null && (!Number.isFinite(la) || la < -90 || la > 90)) return res.status(400).json({ error: 'Invalid latitude' });
+    data.latitude = la;
+  }
+  if (longitude !== undefined) {
+    const lo = longitude === null ? null : Number(longitude);
+    if (lo !== null && (!Number.isFinite(lo) || lo < -180 || lo > 180)) return res.status(400).json({ error: 'Invalid longitude' });
+    data.longitude = lo;
+  }
+  if (radiusKm !== undefined) {
+    const r = radiusKm === null ? 20 : Number(radiusKm);
+    if (!Number.isFinite(r) || r <= 0 || r > 200) return res.status(400).json({ error: 'Radius must be between 1 and 200 km' });
+    data.radiusKm = r;
+  }
+  const user = await prisma.user.update({ where: { id: req.user.userId }, data, include: { kyc: true } });
+  res.json(safeUser(user));
 });
 
 // Get current user
 router.get('/me', require('../middleware/auth').authRequired, async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.user.userId }, include: { kyc: true } });
-  res.json(user);
+  res.json(safeUser(user));
 });
 
 // Admin login (email+password)

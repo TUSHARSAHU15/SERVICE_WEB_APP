@@ -55,13 +55,25 @@ export async function getDeviceId() {
   return id;
 }
 
-export async function apiForm(path, formData) {
-  const headers = {};
-  if (token) headers.Authorization = 'Bearer ' + token;
-  const res = await fetch(API_BASE + path, { method: 'POST', headers, body: formData });
-  const text = await res.text();
-  let data = null;
-  try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
-  if (!res.ok) throw new Error((data && data.error) || res.statusText);
-  return data;
+export function apiForm(path, formData) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', API_BASE + path);
+    if (token) xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+    xhr.onload = () => {
+      let data = null;
+      try { data = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch (e) { data = xhr.responseText; }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(data);
+      } else {
+        if (token && (xhr.status === 401 || (xhr.status === 403 && data?.error === 'Account is blocked'))) {
+          setToken(null);
+          if (onAuthError) onAuthError(data?.error || 'Session expired');
+        }
+        reject(new Error((data && data.error) || xhr.statusText || `Upload failed (${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Network request failed'));
+    xhr.send(formData);
+  });
 }

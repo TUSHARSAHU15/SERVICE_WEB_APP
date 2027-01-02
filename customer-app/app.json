@@ -5,6 +5,11 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F8F8F3"
+    },
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
@@ -20,6 +25,14 @@
       "bundler": "metro",
       "favicon": "./assets/favicon.png"
     },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow MR. MISTRI to use your location to set your shop coordinates and find nearby services."
+        }
+      ]
+    ],
     "extra": {
       "eas": {
         "projectId": "14aeae74-a43b-4961-80f2-75b3773ced51"
