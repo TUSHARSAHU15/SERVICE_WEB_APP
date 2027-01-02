@@ -165,10 +165,11 @@ export default function ShopDetailScreen({ route, navigation }) {
 
       <Reveal from="down" delay={150} duration={420} style={styles.footer}>
         <GradientButton
-          label={t('bookService')}
-          icon="construct"
-          gradient={orangeGradient}
-          onPress={() => navigation.navigate('Booking', { shopId, shopName: shop.name })}
+          label={open ? t('bookService') : t('closedNow')}
+          icon={open ? 'construct' : 'lock-closed'}
+          gradient={open ? orangeGradient : ['#9AA69D', '#7E8A81']}
+          disabled={!open}
+          onPress={() => { if (open) navigation.navigate('Booking', { shopId, shopName: shop.name }); }}
         />
       </Reveal>
     </View>

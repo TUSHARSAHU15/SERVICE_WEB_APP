@@ -31,9 +31,22 @@ export default function OwnerMistrisScreen({ route, navigation }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [holidayDraft, setHolidayDraft] = useState({});
+  const [slotDate, setSlotDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [slots, setSlots] = useState([]);
+  const [slotsOpen, setSlotsOpen] = useState(false);
+
+  async function loadSlots(d = slotDate) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.trim())) return;
+    try {
+      setSlots(await api(`/mistris/shop/${shopId}/slots?date=${d.trim()}`));
+    } catch (e) { /* ignore */ }
+  }
 
   async function load() {
-    try { setMistris(await api('/mistris/shop/' + shopId)); }
+    try {
+      setMistris(await api('/mistris/shop/' + shopId));
+      if (slotsOpen) await loadSlots();
+    }
     catch (e) { showAlert('Error', e.message); }
     finally { setLoading(false); }
   }
@@ -139,6 +152,46 @@ export default function OwnerMistrisScreen({ route, navigation }) {
           onPress={() => { if (formOpen) { setFormOpen(false); setEditId(null); } else openAdd(); }}
           style={{ marginBottom: 12 }}
         />
+
+        <TouchableOpacity
+          style={styles.slotToggle}
+          onPress={() => {
+            const next = !slotsOpen;
+            setSlotsOpen(next);
+            if (next) loadSlots();
+          }}
+        >
+          <Ionicons name="time-outline" size={16} color={colors.orangeDeep} />
+          <Text style={styles.slotToggleText}>{slotsOpen ? 'Hide Shop Slots' : 'View Shop Slots (Booked / Free)'}</Text>
+          <Ionicons name={slotsOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.orangeDeep} />
+        </TouchableOpacity>
+
+        {slotsOpen ? (
+          <View style={styles.slotsBox}>
+            <View style={styles.slotDateRow}>
+              <TextInput
+                style={[styles.input, { flex: 1, marginBottom: 0 }]}
+                value={slotDate}
+                onChangeText={setSlotDate}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor="#9AA69D"
+              />
+              <TouchableOpacity style={styles.slotRefreshBtn} onPress={() => loadSlots(slotDate)}>
+                <Ionicons name="refresh" size={16} color="#fff" />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.slotGrid}>
+              {slots.length === 0 ? <Text style={styles.hint}>No slots for this date</Text> : slots.map(sl => (
+                <View key={sl.startTime} style={[styles.slotChip, sl.status === 'FULL' && styles.slotChipFull]}>
+                  <Text style={[styles.slotTime, sl.status === 'FULL' && { color: colors.red }]}>{shortTime(sl.startTime)}</Text>
+                  <Text style={[styles.slotCount, sl.status === 'FULL' && { color: colors.red }]}>
+                    {sl.status === 'FULL' ? 'FULL' : `${sl.freeCount} free`}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         {formOpen ? (
           <Reveal from="up" duration={360} style={styles.form}>
@@ -284,4 +337,23 @@ const styles = StyleSheet.create({
   holidayAddRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
   addHolidayBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: colors.green, paddingHorizontal: 10, paddingVertical: 9, borderRadius: 10 },
   addHolidayText: { color: '#fff', fontSize: 11.5, fontWeight: '900' },
+  slotToggle: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.orangeSoft,
+    borderWidth: 1, borderColor: '#F5CE9F', borderRadius: 12, padding: 11, marginBottom: 12,
+  },
+  slotToggleText: { flex: 1, fontSize: 12.5, fontWeight: '800', color: colors.orangeDeep },
+  slotsBox: {
+    backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: colors.line,
+    padding: 12, marginBottom: 12,
+  },
+  slotDateRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 10 },
+  slotRefreshBtn: { width: 42, height: 42, borderRadius: 12, backgroundColor: colors.orange, alignItems: 'center', justifyContent: 'center' },
+  slotGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  slotChip: {
+    minWidth: '31%', flexGrow: 1, backgroundColor: colors.greenSoft, borderWidth: 1,
+    borderColor: '#C4E0BE', borderRadius: 10, paddingVertical: 7, paddingHorizontal: 8, alignItems: 'center',
+  },
+  slotChipFull: { backgroundColor: '#FDECEC', borderColor: '#F3C4C2' },
+  slotTime: { fontSize: 11.5, fontWeight: '900', color: colors.greenDeep },
+  slotCount: { fontSize: 10, fontWeight: '700', color: colors.green, marginTop: 1 },
 });

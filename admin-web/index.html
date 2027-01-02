@@ -437,9 +437,11 @@ function renderDashboard() {
       </div>
       <div class="card">
         <h3>Pending Shop Approvals (${pendingShops.length})</h3>
-        ${pendingShops.length ? table(['Name','Owner','Category','Actions'], pendingShops.map(s=>`<tr>
-          <td>${s.name}</td><td>${s.owner?.name||'-'}</td><td>${s.category?.name||'-'}</td>
-          <td><button class="btn btn-success btn-sm" onclick="approveShop('${s.id}')">Approve</button>
+        ${pendingShops.length ? table(['Name','Owner','Category','Location','Actions'], pendingShops.map(s=>`<tr>
+          <td>${esc(s.name)}</td><td>${esc(s.ownerName || s.owner?.name || '-')}</td><td>${esc(s.category?.name||'-')}</td>
+          <td>${shopMapLink(s)}</td>
+          <td><button class="btn btn-ghost btn-sm" onclick="viewShop('${s.id}')">View</button>
+          <button class="btn btn-success btn-sm" onclick="approveShop('${s.id}')">Approve</button>
           <button class="btn btn-danger btn-sm" onclick="rejectShop('${s.id}')">Reject</button></td></tr>`)) : '<div class="empty">No pending approvals</div>'}
       </div>
     </div>
@@ -452,6 +454,14 @@ function renderDashboard() {
 }
 
 // ---------- Shops ----------
+function shopMapLink(s) {
+  if (s && s.latitude != null && s.longitude != null) {
+    const lat = Number(s.latitude).toFixed(5);
+    const lng = Number(s.longitude).toFixed(5);
+    return `<a href="https://www.google.com/maps?q=${encodeURIComponent(s.latitude + ',' + s.longitude)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="text-decoration:none">Verify Map (${lat}, ${lng})</a>`;
+  }
+  return '<span style="color:var(--muted);font-size:12px">No GPS</span>';
+}
 async function loadShops(){ state.data.shops = await api('/admin/shops'); renderShops(); }
 function renderShops() {
   const c = document.getElementById('content');
@@ -475,12 +485,13 @@ function renderShops() {
         <button class="btn btn-primary btn-sm" style="margin-left:auto" onclick="openAddShop()">+ Add Shop</button>
         <span style="color:var(--muted);font-size:13px">${shops.length} shops</span>
       </div>
-      ${table(['Name','Category','Owner','Mistris','Phone','Rating','Status','Actions'], pageItems.map(s=>`<tr>
-        <td>${s.name}</td>
-        <td>${s.category?.name||'-'}</td>
-        <td>${s.owner?.name||'-'}</td>
+      ${table(['Name','Category','Owner','Mistris','Phone','Location','Rating','Status','Actions'], pageItems.map(s=>`<tr>
+        <td>${esc(s.name)}</td>
+        <td>${esc(s.category?.name||'-')}</td>
+        <td>${esc(s.owner?.name||'-')}</td>
         <td>${(s.mistris||[]).filter(m=>m.isActive).length}</td>
-        <td>${s.phone||'-'}</td>
+        <td>${esc(s.phone||'-')}</td>
+        <td>${shopMapLink(s)}</td>
         <td>${Number(s.rating||0).toFixed(1)} (${s.reviewCount||0})</td>
         <td>${s.isBlocked?badgeStatus('REJECTED'):s.isApproved?badgeStatus('CONFIRMED'):badgeStatus('PENDING')}</td>
         <td>
@@ -662,25 +673,35 @@ async function delHoliday(id,date){
   catch(e){ toast(extractErr(e),'error'); }
 }
 async function viewShop(id) {
-  const shop = (state.data.shops||[]).find(s=>s.id===id);
+  let shop = (state.data.shops||[]).find(s=>s.id===id) || (state.data.dashboard?.pendingShops||[]).find(s=>s.id===id);
+  if (!shop) { try { shop = await api('/shops/'+id); } catch(e){} }
+  if (!shop) { toast('Shop not found', 'error'); return; }
   let services=[]; try { services = await api('/services/shop/'+id); } catch(e){}
   let reviews=[]; try { reviews = await api('/reviews/shop/'+id); } catch(e){}
+  const photoSrc = shop.photoUrl ? (/^https?:/.test(shop.photoUrl) ? shop.photoUrl : API_ORIGIN + shop.photoUrl) : null;
+  const pendingActions = (!shop.isApproved && !shop.isBlocked)
+    ? `<button class="btn btn-success" onclick="closeModal();approveShop('${shop.id}')">Approve</button>
+       <button class="btn btn-danger" onclick="closeModal();rejectShop('${shop.id}')">Reject</button>`
+    : '';
   openModal('Shop Details', `
+    ${photoSrc ? `<div style="margin-bottom:14px"><img src="${esc(photoSrc)}" alt="${esc(shop.name)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;border:1px solid var(--border)" /></div>` : ''}
     <div class="kv">
-      <dt>Name</dt><dd>${shop.name}</dd>
-      <dt>Category</dt><dd>${shop.category?.name||'-'}</dd>
-      <dt>Owner</dt><dd>${shop.owner?.name||'-'}</dd>
-      <dt>Phone</dt><dd>${shop.phone||'-'}</dd>
-      <dt>Address</dt><dd>${shop.address||'-'}</dd>
+      <dt>Name</dt><dd>${esc(shop.name)}</dd>
+      <dt>Category</dt><dd>${esc(shop.category?.name||'-')}</dd>
+      <dt>Owner</dt><dd>${esc(shop.ownerName || shop.owner?.name || '-')}</dd>
+      <dt>Phone</dt><dd>${esc(shop.phone||'-')}</dd>
+      <dt>Address</dt><dd>${esc(shop.address||'-')}</dd>
+      <dt>Hours</dt><dd>${esc((shop.openTime && shop.closeTime) ? `${shop.openTime} - ${shop.closeTime}` : '-')}</dd>
+      <dt>Location</dt><dd>${shopMapLink(shop)}</dd>
       <dt>Rating</dt><dd>${Number(shop.rating||0).toFixed(2)} (${shop.reviewCount||0} reviews)</dd>
       <dt>Status</dt><dd>${shop.isBlocked?'Blocked':shop.isApproved?'Approved':'Pending'}</dd>
       <dt>Temporarily Closed</dt><dd>${shop.temporarilyClosed?'Yes':'No'}</dd>
     </div>
     <h4 style="margin:16px 0 8px">Services (${services.length})</h4>
-    ${services.length ? table(['Name','Price','Duration'], services.map(s=>`<tr><td>${s.name}</td><td>${money(s.price)}</td><td>${s.durationMin} min</td></tr>`)) : '<div class="empty">No services</div>'}
+    ${services.length ? table(['Name','Price','Duration'], services.map(s=>`<tr><td>${esc(s.name)}</td><td>${money(s.price)}</td><td>${s.durationMin} min</td></tr>`)) : '<div class="empty">No services</div>'}
     <h4 style="margin:16px 0 8px">Reviews (${reviews.length})</h4>
-    ${reviews.length ? table(['Customer','Rating','Comment','Date'], reviews.map(r=>`<tr><td>${r.customer?.name||'-'}</td><td>${r.rating}/5</td><td>${r.comment||'-'}</td><td>${fmtDate(r.createdAt)}</td></tr>`)) : '<div class="empty">No reviews</div>'}
-  `, `<button class="btn btn-ghost" onclick="closeModal()">Close</button>`);
+    ${reviews.length ? table(['Customer','Rating','Comment','Date'], reviews.map(r=>`<tr><td>${esc(r.customer?.name||'-')}</td><td>${r.rating}/5</td><td>${esc(r.comment||'-')}</td><td>${fmtDate(r.createdAt)}</td></tr>`)) : '<div class="empty">No reviews</div>'}
+  `, `${pendingActions}<button class="btn btn-ghost" onclick="closeModal()">Close</button>`);
 }
 
 // ---------- Users ----------

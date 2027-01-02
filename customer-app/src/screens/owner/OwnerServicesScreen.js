@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { showAlert } from '../../alert';
-import { View, Text, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, TextInput, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, TextInput, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
 import { useLang } from '../../i18n';
@@ -15,7 +15,10 @@ export default function OwnerServicesScreen({ route, navigation }) {
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [editId, setEditId] = useState(null);
   const [name, setName] = useState('');
+  const [nameHi, setNameHi] = useState('');
+  const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
   const [duration, setDuration] = useState('30');
 
@@ -28,18 +31,58 @@ export default function OwnerServicesScreen({ route, navigation }) {
 
   useEffect(() => { load(); }, []);
 
-  async function addService() {
-    if (!name || !price) return showAlert(t('namePriceRequired'));
+  function resetForm() {
+    setEditId(null);
+    setName('');
+    setNameHi('');
+    setDescription('');
+    setPrice('');
+    setDuration('30');
+    setShowForm(false);
+  }
+
+  function openEdit(s) {
+    setEditId(s.id);
+    setName(s.name || '');
+    setNameHi(s.nameHi || '');
+    setDescription(s.description || '');
+    setPrice(String(s.price ?? ''));
+    setDuration(String(s.durationMin ?? 30));
+    setShowForm(true);
+  }
+
+  async function saveService() {
+    if (!name.trim() || price === '') return showAlert(t('namePriceRequired'));
+    const payload = {
+      name: name.trim(),
+      nameHi: nameHi.trim() || null,
+      description: description.trim() || null,
+      price: parseFloat(price),
+      durationMin: parseInt(duration, 10) || 30,
+    };
     try {
-      await api('/services', { method: 'POST', body: JSON.stringify({ shopId, name, price: parseFloat(price), durationMin: parseInt(duration) }) });
-      setName(''); setPrice(''); setDuration('30'); setShowForm(false);
+      if (editId) {
+        await api('/services/' + editId, { method: 'PUT', body: JSON.stringify(payload) });
+      } else {
+        await api('/services', { method: 'POST', body: JSON.stringify({ ...payload, shopId }) });
+      }
+      resetForm();
       load();
     } catch (e) { showAlert('Error', e.message); }
   }
 
-  async function remove(id) {
-    try { await api('/services/' + id, { method: 'DELETE' }); load(); }
-    catch (e) { showAlert('Error', e.message); }
+  function remove(s) {
+    showAlert(t('deactivate'), `Deactivate "${s.name}"?`, [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('deactivate'),
+        style: 'destructive',
+        onPress: async () => {
+          try { await api('/services/' + s.id, { method: 'DELETE' }); load(); }
+          catch (e) { showAlert('Error', e.message); }
+        },
+      },
+    ]);
   }
 
   return (
@@ -50,16 +93,20 @@ export default function OwnerServicesScreen({ route, navigation }) {
           label={showForm ? t('cancel') : t('addService')}
           icon={showForm ? 'close' : 'add'}
           gradient={greenGradient}
-          onPress={() => setShowForm(!showForm)}
+          onPress={() => { if (showForm) resetForm(); else setShowForm(true); }}
           style={{ marginBottom: 12 }}
         />
         {showForm && (
           <Reveal from="up" duration={380} style={styles.form}>
-            <Text style={styles.label}>{t('serviceName')}</Text>
+            <Text style={styles.label}>{t('serviceName')} *</Text>
             <TextInput style={styles.input} placeholder={t('serviceNamePh')} placeholderTextColor="#9AA69D" value={name} onChangeText={setName} />
+            <Text style={styles.label}>Hindi Name (Optional)</Text>
+            <TextInput style={styles.input} placeholder="e.g. फैन रिपेयर" placeholderTextColor="#9AA69D" value={nameHi} onChangeText={setNameHi} />
+            <Text style={styles.label}>Description (Optional)</Text>
+            <TextInput style={styles.input} placeholder="Short details" placeholderTextColor="#9AA69D" value={description} onChangeText={setDescription} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.label}>{t('price')}</Text>
+                <Text style={styles.label}>{t('price')} *</Text>
                 <TextInput style={styles.input} placeholder={t('pricePh')} placeholderTextColor="#9AA69D" keyboardType="numeric" value={price} onChangeText={setPrice} />
               </View>
               <View style={{ flex: 1 }}>
@@ -67,7 +114,7 @@ export default function OwnerServicesScreen({ route, navigation }) {
                 <TextInput style={styles.input} placeholder={t('durationPh')} placeholderTextColor="#9AA69D" keyboardType="numeric" value={duration} onChangeText={setDuration} />
               </View>
             </View>
-            <GradientButton label={t('add')} icon="add" gradient={orangeGradient} onPress={addService} style={{ marginTop: 8 }} />
+            <GradientButton label={editId ? t('save') : t('add')} icon={editId ? 'checkmark' : 'add'} gradient={orangeGradient} onPress={saveService} style={{ marginTop: 8 }} />
           </Reveal>
         )}
         {loading ? <ActivityIndicator style={{ marginTop: 20 }} color={colors.orange} /> : null}
@@ -79,13 +126,20 @@ export default function OwnerServicesScreen({ route, navigation }) {
           <View style={styles.card}>
             <View style={styles.rowBetween}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.sname}>{s.name}</Text>
+                <Text style={styles.sname}>{s.name}{s.nameHi ? ` (${s.nameHi})` : ''}</Text>
                 <Text style={styles.meta}>₹{s.price} · {s.durationMin} {t('min')}</Text>
+                {s.description ? <Text style={styles.meta} numberOfLines={2}>{s.description}</Text> : null}
               </View>
-              <TouchableOpacity style={styles.dangerBtn} onPress={() => remove(s.id)}>
-                <Ionicons name="trash-outline" size={14} color={colors.red} />
-                <Text style={styles.btnText}>{t('deactivate')}</Text>
-              </TouchableOpacity>
+              <View style={styles.btnRow}>
+                <TouchableOpacity style={styles.editBtn} onPress={() => openEdit(s)}>
+                  <Ionicons name="create-outline" size={14} color={colors.orangeDeep} />
+                  <Text style={styles.editText}>{t('edit') || 'Edit'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.dangerBtn} onPress={() => remove(s)}>
+                  <Ionicons name="trash-outline" size={14} color={colors.red} />
+                  <Text style={styles.btnText}>{t('deactivate')}</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
           </Reveal>
@@ -104,6 +158,9 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   sname: { fontSize: 15, fontWeight: '900', color: colors.ink },
   meta: { color: colors.muted, marginTop: 2, fontSize: 11.5, fontWeight: '600' },
+  btnRow: { flexDirection: 'row', gap: 6 },
+  editBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.orangeSoft, borderWidth: 1.2, borderColor: '#F5CE9F', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10 },
+  editText: { color: colors.orangeDeep, fontSize: 11.5, fontWeight: '800' },
   dangerBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#FFF6F6', borderWidth: 1.2, borderColor: '#F0C3C1', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10 },
   btnText: { color: colors.red, fontSize: 11.5, fontWeight: '800' },
   emptyCard: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 20, alignItems: 'center' },

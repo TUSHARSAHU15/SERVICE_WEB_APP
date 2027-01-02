@@ -93,6 +93,10 @@ export default function HomeScreen({ navigation }) {
       lng: parseFloat(lng) || 81.378,
       radiusKm: km,
     });
+    api('/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify({ locationLabel: v.label, latitude: v.lat, longitude: v.lng, radiusKm: v.radiusKm }),
+    }).catch(() => {});
     setLocation(v);
     setPendingRange(Math.round(v.radiusKm));
     setEditOpen(false);

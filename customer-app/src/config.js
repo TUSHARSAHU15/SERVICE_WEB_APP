@@ -1,6 +1,19 @@
+import { NativeModules } from 'react-native';
+
 // Auto-detect API URL for single-server, local dev, and Vercel deployments.
 // Override anytime with EXPO_PUBLIC_API_URL (e.g. http://192.168.1.10:4000 for physical devices).
 const PROD_ORIGIN = 'https://apna-mistri-api.vercel.app';
+
+function getDevNativeOrigin() {
+  const scriptURL = NativeModules?.SourceCode?.scriptURL;
+  if (scriptURL) {
+    const match = scriptURL.match(/^https?:\/\/([^/:]+)/);
+    if (match && match[1]) return `http://${match[1]}:4000`;
+  }
+  // return 'http://localhost:4000';
+  return 'http://192.168.156.55:4000';
+
+}
 
 function detectOrigin() {
   if (typeof process !== 'undefined' && process.env && process.env.EXPO_PUBLIC_API_URL) {
@@ -13,7 +26,7 @@ function detectOrigin() {
     // Single-server web build (e.g. http://localhost:4000 or custom domain)
     return origin;
   }
-  return typeof __DEV__ !== 'undefined' && __DEV__ ? 'http://localhost:4000' : PROD_ORIGIN;
+  return typeof __DEV__ !== 'undefined' && __DEV__ ? getDevNativeOrigin() : PROD_ORIGIN;
 }
 
 const ORIGIN = detectOrigin();

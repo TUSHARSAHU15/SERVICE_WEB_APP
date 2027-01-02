@@ -4,7 +4,7 @@ import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Keyboa
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { api, setToken, getDeviceId } from '../api';
-import { useAuth } from '../../App';
+import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { colors, brandGradient, greenGradient } from '../theme';
 import { BrandMark, Wordmark } from '../components/BrandLogo';

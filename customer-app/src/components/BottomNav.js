@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme';
 import { useLang } from '../i18n';
-import { useAuth } from '../../App';
+import { useAuth } from '../auth';
 import { PressScale, Reveal } from './Anim';
 
 const NATIVE = Platform.OS !== 'web';

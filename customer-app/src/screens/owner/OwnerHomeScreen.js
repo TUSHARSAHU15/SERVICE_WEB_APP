@@ -7,7 +7,7 @@ import { api } from '../../api';
 import { useLang } from '../../i18n';
 import { useFocusEffect } from '@react-navigation/native';
 import { colors, headerGradient, orangeGradient } from '../../theme';
-import { useAuth } from '../../../App';
+import { useAuth } from '../../auth';
 import { BrandMark } from '../../components/BrandLogo';
 import NotificationBell from '../../components/NotificationBell';
 import BottomNav from '../../components/BottomNav';
@@ -39,7 +39,7 @@ export default function OwnerHomeScreen({ navigation }) {
       ]);
       setShops(s);
       setBookings(b);
-    } catch (e) { /* ignore */ }
+    } catch (e) { showAlert('Error', e.message); }
     finally { setLoading(false); }
   }
 
@@ -101,7 +101,7 @@ export default function OwnerHomeScreen({ navigation }) {
               <Pulse min={0.94} max={1.06} duration={900}>
                 <View style={styles.newPill}>
                   <Ionicons name="flash" size={11} color="#fff" />
-                  <Text style={styles.newPillText}>{t('newBooking')}</Text>
+                  <Text style={styles.newPillText}>{t('newBooking')}{pendingList.length > 1 ? ` (${pendingList.length})` : ''}</Text>
                 </View>
               </Pulse>
             </View>

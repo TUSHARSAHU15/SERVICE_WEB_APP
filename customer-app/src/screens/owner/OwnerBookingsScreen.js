@@ -47,6 +47,22 @@ export default function OwnerBookingsScreen({ route, navigation }) {
     } catch (e) { showAlert('Error', e.message); }
   }
 
+  async function markPaid(b) {
+    const method = b.payment?.method || 'CASH';
+    showAlert('Mark as Paid', `Confirm payment received (${method}) for ₹${b.totalAmount}?`, [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: 'Mark Paid',
+        onPress: async () => {
+          try {
+            await api('/payments', { method: 'POST', body: JSON.stringify({ bookingId: b.id, method }) });
+            load();
+          } catch (e) { showAlert('Error', e.message); }
+        },
+      },
+    ]);
+  }
+
   async function startChat(b) {
     try {
       const chat = await api('/chat/start', { method: 'POST', body: JSON.stringify({ shopId: b.shopId, bookingId: b.id }) });
@@ -54,7 +70,7 @@ export default function OwnerBookingsScreen({ route, navigation }) {
     } catch (e) { showAlert('Error', e.message); }
   }
 
-  const filters = ['', 'PENDING', 'ACCEPTED', 'CONFIRMED', 'COMPLETED'];
+  const filters = ['', 'PENDING', 'ACCEPTED', 'CONFIRMED', 'COMPLETED', 'REJECTED', 'CANCELLED'];
 
   return (
     <View style={styles.container}>
@@ -117,6 +133,9 @@ export default function OwnerBookingsScreen({ route, navigation }) {
                 <View style={styles.amountRow}>
                   <Text style={styles.amount}>₹{b.totalAmount}</Text>
                   {b.payment?.method ? <View style={styles.payPill}><Text style={styles.payPillText}>{b.payment.method}</Text></View> : null}
+                  {b.payment?.status === 'PAID' ? (
+                    <View style={[styles.payPill, { backgroundColor: colors.greenSoft }]}><Text style={[styles.payPillText, { color: colors.greenDeep }]}>PAID</Text></View>
+                  ) : null}
                 </View>
 
                 <View style={styles.actions}>
@@ -145,6 +164,12 @@ export default function OwnerBookingsScreen({ route, navigation }) {
                         </TouchableOpacity>
                       ) : null}
                     </>
+                  ) : null}
+                  {['ACCEPTED', 'CONFIRMED', 'COMPLETED'].includes(b.status) && b.payment?.status !== 'PAID' ? (
+                    <TouchableOpacity style={[styles.actBtn, { backgroundColor: colors.greenSoft, borderColor: colors.green }]} onPress={() => markPaid(b)}>
+                      <Ionicons name="cash-outline" size={14} color={colors.greenDeep} />
+                      <Text style={[styles.actText, { color: colors.greenDeep }]}>Mark Paid</Text>
+                    </TouchableOpacity>
                   ) : null}
                   <TouchableOpacity style={[styles.actBtn, { backgroundColor: '#fff', borderColor: colors.green }]} onPress={() => startChat(b)}>
                     <Ionicons name="chatbubble-ellipses-outline" size={14} color={colors.green} />

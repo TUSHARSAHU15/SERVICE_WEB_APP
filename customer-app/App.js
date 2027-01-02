@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { AuthContext, useAuth } from './src/auth';
 import { LanguageProvider } from './src/i18n';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -29,8 +30,7 @@ import OwnerMistrisScreen from './src/screens/owner/OwnerMistrisScreen';
 import OwnerNotifyScreen from './src/screens/owner/OwnerNotifyScreen';
 import KycScreen from './src/screens/KycScreen';
 
-export const AuthContext = createContext(null);
-export function useAuth() { return useContext(AuthContext); }
+export { AuthContext, useAuth };
 
 const Stack = createNativeStackNavigator();
 

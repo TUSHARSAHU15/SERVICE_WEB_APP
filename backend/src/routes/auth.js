@@ -272,15 +272,24 @@ router.post('/reset-pin', async (req, res) => {
 router.put('/profile', require('../middleware/auth').authRequired, async (req, res) => {
   const { name, email, language, avatarUrl, locationLabel, latitude, longitude, radiusKm } = req.body;
   const data = {};
-  if (name !== undefined) data.name = name;
-  if (email !== undefined) data.email = email;
-  if (language !== undefined) data.language = language;
+  if (name !== undefined) data.name = name ? String(name).trim() : null;
+  if (email !== undefined) {
+    const cleanEmail = email ? String(email).trim() : null;
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Invalid email address' });
+    }
+    data.email = cleanEmail;
+  }
+  if (language !== undefined) {
+    if (!['en', 'hi'].includes(language)) return res.status(400).json({ error: 'Invalid language' });
+    data.language = language;
+  }
   if (avatarUrl !== undefined) data.avatarUrl = avatarUrl;
   if (locationLabel !== undefined) data.locationLabel = locationLabel;
   if (latitude !== undefined) data.latitude = latitude === null ? null : Number(latitude);
   if (longitude !== undefined) data.longitude = longitude === null ? null : Number(longitude);
   if (radiusKm !== undefined) data.radiusKm = radiusKm === null ? 20 : Number(radiusKm);
-  const user = await prisma.user.update({ where: { id: req.user.userId }, data });
+  const user = await prisma.user.update({ where: { id: req.user.userId }, data, include: { kyc: true } });
   res.json(user);
 });
 

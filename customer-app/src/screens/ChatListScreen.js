@@ -4,7 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { showAlert } from '../alert';
-import { useAuth } from '../../App';
+import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { colors } from '../theme';
 import ScreenHeader from '../components/ScreenHeader';

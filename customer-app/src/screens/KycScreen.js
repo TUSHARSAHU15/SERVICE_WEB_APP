@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { api, apiForm, fileUrl } from '../api';
-import { useAuth } from '../../App';
+import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { colors, greenGradient, orangeGradient } from '../theme';
 import ScreenHeader from '../components/ScreenHeader';
@@ -93,7 +93,7 @@ export default function KycScreen({ navigation }) {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) { showAlert(t('kycTitle'), t('kycPermission')); return; }
-      const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7 });
+      const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
       if (res.canceled) return;
       setter(res.assets[0]);
     } catch (e) { showAlert(t('kycTitle'), e.message); }

@@ -61,6 +61,14 @@ router.post('/', authRequired, requireRole('CUSTOMER'), async (req, res) => {
         : [];
       if (serviceIds?.length && services.length !== serviceIds.length) throw new Error('Selected service not found or inactive');
       const total = services.reduce((s, x) => s + x.price, 0);
+      const totalDuration = services.reduce((s, x) => s + (x.durationMin || SLOT_MIN), 0);
+      const extraDuration = Math.max(0, totalDuration - SLOT_MIN);
+      if (extraDuration > 0) {
+        await tx.timeSlot.update({
+          where: { id: slot.id },
+          data: { endTime: toTime(toMin(startTime) + totalDuration) },
+        });
+      }
 
       let coupon = null;
       let discount = 0;
@@ -97,6 +105,7 @@ router.post('/', authRequired, requireRole('CUSTOMER'), async (req, res) => {
           couponId: coupon?.id || null,
           reassignAt: new Date(Date.now() + REASSIGN_AFTER_MS),
           triedShopIds: [shopId],
+          extendedMin: extraDuration,
           discount,
           totalAmount: finalAmount,
           commission,
@@ -154,7 +163,10 @@ router.get('/owner', authRequired, requireRole('OWNER'), async (req, res) => {
   const { status, date } = req.query;
   const where = { shopId: { in: shopIds } };
   if (status) where.status = status;
-  if (date) where.date = parseDate(date);
+  if (date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return res.status(400).json({ error: 'Invalid date' });
+    where.date = parseDate(date);
+  }
   const bookings = await prisma.booking.findMany({
     where,
     include: {

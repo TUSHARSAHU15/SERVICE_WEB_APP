@@ -4,7 +4,7 @@ import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Image, A
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { api, apiForm, fileUrl } from '../api';
-import { useAuth } from '../../App';
+import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { colors } from '../theme';
 import ScreenHeader from '../components/ScreenHeader';
@@ -47,7 +47,7 @@ export default function ChatScreen({ route, navigation }) {
   async function sendPhoto() {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) { showAlert('Permission needed'); return; }
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7 });
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
     if (res.canceled) return;
     const asset = res.assets[0];
     const form = new FormData();
