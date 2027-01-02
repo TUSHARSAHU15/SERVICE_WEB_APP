@@ -13,3 +13,4 @@ data/*.sqlite.tmp
 .freebuff/
 IMG_*.JPG
 *.zip
+backend/uploads/
