@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -19,12 +19,13 @@ export default function ChatListScreen({ navigation }) {
   const isOwner = user?.role === 'OWNER';
   const [chats, setChats] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  async function load() {
-    setLoading(true);
+  async function load(isRefresh = false) {
+    if (!isRefresh) setLoading(true);
     try { setChats(await api('/chat')); }
     catch (e) { showAlert('Error', e.message); }
-    finally { setLoading(false); }
+    finally { setLoading(false); setRefreshing(false); }
   }
 
   useFocusEffect(useCallback(() => { load(); }, []));
@@ -42,6 +43,7 @@ export default function ChatListScreen({ navigation }) {
           contentContainerStyle={{ padding: 14, paddingBottom: 20 }}
           data={chats}
           keyExtractor={c => c.id}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(true); }} colors={[colors.orange]} />}
           renderItem={({ item, index }) => {
             const tone = toneAt(index);
             const last = item.messages?.[0];

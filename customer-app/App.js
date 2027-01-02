@@ -6,6 +6,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { View, Text, Platform, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { loadToken, getToken, setToken, setOnAuthError, api } from './src/api';
+import { registerForPushNotifications, clearPushToken } from './src/push';
 import { saveLocation } from './src/location';
 import { colors } from './src/theme';
 import { BrandMark, Wordmark } from './src/components/BrandLogo';
@@ -48,8 +49,13 @@ export default function App() {
         try {
           const u = await api('/auth/me');
           setUser(u);
-          if (u && (u.latitude != null || u.longitude != null || u.locationLabel || u.radiusKm != null)) {
-            saveLocation({ label: u.locationLabel || 'My area', lat: u.latitude ?? 21.209, lng: u.longitude ?? 81.378, radiusKm: u.radiusKm ?? 20 }).catch(() => {});
+          if (u && u.latitude != null && u.longitude != null) {
+            saveLocation({
+              label: u.locationLabel || 'Nearby area',
+              lat: u.latitude,
+              lng: u.longitude,
+              radiusKm: u.radiusKm ?? 20,
+            }).catch(() => {});
           }
         } catch (e) {
           setUser(null);
@@ -59,10 +65,17 @@ export default function App() {
     })();
   }, []);
 
+  useEffect(() => {
+    if (user?.id) {
+      registerForPushNotifications();
+    }
+  }, [user?.id]);
+
   const auth = {
     user,
     setUser,
     signOut: async () => {
+      await clearPushToken();
       setToken(null);
       setUser(null);
     },

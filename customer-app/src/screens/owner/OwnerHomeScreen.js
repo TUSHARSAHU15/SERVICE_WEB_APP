@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { showAlert } from '../../alert';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
@@ -24,6 +25,7 @@ function formatTime(str) {
 }
 
 export default function OwnerHomeScreen({ navigation }) {
+  const insets = useSafeAreaInsets();
   const { t } = useLang();
   const { user } = useAuth();
   const [shops, setShops] = useState([]);
@@ -74,7 +76,7 @@ export default function OwnerHomeScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <LinearGradient colors={headerGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.top}>
+      <LinearGradient colors={headerGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.top, { paddingTop: Platform.OS === 'web' ? 18 : Math.max(insets.top + 10, 44) }]}>
         <View style={styles.topRow}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <BrandMark size={34} />

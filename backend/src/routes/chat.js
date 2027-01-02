@@ -3,13 +3,21 @@ const router = express.Router();
 const multer = require('multer');
 const prisma = require('../config/prisma');
 const { authRequired } = require('../middleware/auth');
+const { createNotification } = require('../utils/notify');
 const { saveFile } = require('../utils/storage');
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype && file.mimetype.startsWith('image/')) cb(null, true);
+    else cb(new Error('Only image files are allowed'));
+  },
+});
 
 function maskPhones(text) {
   if (!text) return text;
-  return text.replace(/\b\d{10}\b/g, '**********');
+  return String(text).replace(/(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}|\b\d{10}\b/g, '**********');
 }
 
 // Check that the logged-in user takes part in this chat.
@@ -122,7 +130,7 @@ router.post('/:chatId/messages', authRequired, async (req, res) => {
   // notify recipient
   const recipientId = await getRecipientId(chat, req.user.role);
   if (recipientId) {
-    await prisma.notification.create({ data: { userId: recipientId, title: 'New message', body: safeContent.slice(0, 80), type: 'CHAT', data: { chatId: chat.id } } });
+    await createNotification(prisma, recipientId, { title: 'New message', body: safeContent.slice(0, 80), type: 'CHAT', data: { chatId: chat.id } });
   }
   res.status(201).json(msg);
 });
@@ -146,7 +154,7 @@ router.post('/:chatId/photo', authRequired, upload.single('photo'), async (req, 
   await prisma.chat.update({ where: { id: chat.id }, data: { updatedAt: new Date() } });
   const recipientId = await getRecipientId(chat, req.user.role);
   if (recipientId) {
-    await prisma.notification.create({ data: { userId: recipientId, title: 'New photo', body: 'You received a photo', type: 'CHAT', data: { chatId: chat.id } } });
+    await createNotification(prisma, recipientId, { title: 'New photo', body: 'You received a photo', type: 'CHAT', data: { chatId: chat.id } });
   }
   res.status(201).json(msg);
 });

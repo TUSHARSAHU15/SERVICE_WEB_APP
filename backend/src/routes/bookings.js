@@ -3,10 +3,38 @@ const router = express.Router();
 const prisma = require('../config/prisma');
 const { authRequired, requireRole } = require('../middleware/auth');
 const { COMMISSION_RATE, computeCommission } = require('../utils/commission');
-const { getSlotAvailability, parseDate, dateKey, toTime, toMin, SLOT_MIN, ACTIVE_STATUSES } = require('../utils/mistri');
-const { notifyBookingCreated, notifyWorkComplete, clearReminders } = require('../utils/notify');
+const { getSlotAvailability, parseDate, dateKey, slotDateTime, toTime, toMin, SLOT_MIN, ACTIVE_STATUSES } = require('../utils/mistri');
+const { notifyBookingCreated, notifyWorkComplete, clearReminders, createNotification } = require('../utils/notify');
 const { sendBookingConfirmMessage } = require('../utils/sms');
 const { reassignStaleBookings, REASSIGN_AFTER_MS } = require('../utils/reassign');
+
+async function evaluateCoupon(db, couponCode, total) {
+  const code = String(couponCode || '').trim().toUpperCase();
+  if (!code) return { coupon: null, discount: 0 };
+  const coupon = await db.coupon.findUnique({ where: { code } });
+  if (!coupon || !coupon.isActive) throw new Error('Invalid or inactive coupon code');
+  const now = new Date();
+  if (coupon.validFrom > now || coupon.validTo < now) throw new Error('Coupon has expired');
+  if (coupon.usageLimit != null && coupon.usedCount >= coupon.usageLimit) throw new Error('Coupon usage limit reached');
+  if (coupon.minAmount && total < coupon.minAmount) throw new Error(`Minimum order ₹${coupon.minAmount} required for this coupon`);
+  const discount = coupon.type === 'PERCENT'
+    ? Math.min(total * (coupon.value / 100), coupon.maxDiscount || Infinity)
+    : Math.min(coupon.value, total);
+  return { coupon, discount: Math.round(discount * 100) / 100 };
+}
+
+// Validate a coupon code before booking
+router.post('/validate-coupon', authRequired, async (req, res) => {
+  try {
+    const { couponCode, total } = req.body || {};
+    const subtotal = Number(total);
+    if (!Number.isFinite(subtotal) || subtotal < 0) return res.status(400).json({ error: 'Invalid subtotal' });
+    const { coupon, discount } = await evaluateCoupon(prisma, couponCode, subtotal);
+    res.json({ valid: !!coupon, code: coupon?.code || null, discount, finalAmount: Math.max(0, subtotal - discount) });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
 
 // Create booking. The slot is shop level; the server auto-assigns a free mistri.
 router.post('/', authRequired, requireRole('CUSTOMER'), async (req, res) => {
@@ -30,9 +58,10 @@ router.post('/', authRequired, requireRole('CUSTOMER'), async (req, res) => {
     if (!date || !startTime) return res.status(400).json({ error: 'date and startTime required' });
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return res.status(400).json({ error: 'Invalid date' });
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(startTime))) return res.status(400).json({ error: 'Invalid startTime' });
+    if (!Array.isArray(serviceIds) || !serviceIds.length) return res.status(400).json({ error: 'Select at least one service' });
+    if (slotDateTime(date, startTime) <= new Date()) return res.status(400).json({ error: 'Cannot book a past time slot' });
 
     const day = parseDate(date);
-    const endTime = toTime(toMin(startTime) + SLOT_MIN);
 
     const result = await prisma.$transaction(async (tx) => {
       const shop = await tx.shop.findUnique({ where: { id: shopId } });
@@ -41,10 +70,17 @@ router.post('/', authRequired, requireRole('CUSTOMER'), async (req, res) => {
       if (shop.isBlocked || !shop.isActive) throw new Error('Shop closed');
       if (shop.temporarilyClosed) throw new Error('Shop closed');
 
-      // Shop level capacity check: pick the first free mistri for this time.
-      const { eligibleByTime } = await getSlotAvailability(shop, date, tx);
+      const services = await tx.service.findMany({ where: { id: { in: serviceIds }, shopId, isActive: true } });
+      if (services.length !== serviceIds.length) throw new Error('Selected service not found or inactive');
+      const total = services.reduce((s, x) => s + x.price, 0);
+      const totalDuration = Math.max(SLOT_MIN, services.reduce((s, x) => s + (x.durationMin || SLOT_MIN), 0));
+      const extraDuration = Math.max(0, totalDuration - SLOT_MIN);
+      const endTime = toTime(toMin(startTime) + totalDuration);
+
+      // Shop level capacity check: pick the first free mistri for the full service duration.
+      const { eligibleByTime } = await getSlotAvailability(shop, date, tx, totalDuration);
       const eligible = eligibleByTime[startTime] || [];
-      if (!eligible.length) throw new Error('Slot is full. Please choose another time.');
+      if (!eligible.length) throw new Error('Slot is full or not enough time before closing. Please choose another time.');
       const assigned = eligible[0];
 
       // Reserve one mistri seat for this shop, date and time.
@@ -56,37 +92,14 @@ router.post('/', authRequired, requireRole('CUSTOMER'), async (req, res) => {
         ? await tx.timeSlot.update({ where: { id: existingSlot.id }, data: { isBooked: true, isAvailable: true, endTime } })
         : await tx.timeSlot.create({ data: { shopId, mistriId: assigned.id, date: day, startTime, endTime, isAvailable: true, isBooked: true } });
 
-      const services = serviceIds?.length
-        ? await tx.service.findMany({ where: { id: { in: serviceIds }, shopId, isActive: true } })
-        : [];
-      if (serviceIds?.length && services.length !== serviceIds.length) throw new Error('Selected service not found or inactive');
-      const total = services.reduce((s, x) => s + x.price, 0);
-      const totalDuration = services.reduce((s, x) => s + (x.durationMin || SLOT_MIN), 0);
-      const extraDuration = Math.max(0, totalDuration - SLOT_MIN);
-      if (extraDuration > 0) {
-        await tx.timeSlot.update({
-          where: { id: slot.id },
-          data: { endTime: toTime(toMin(startTime) + totalDuration) },
-        });
-      }
-
       let coupon = null;
       let discount = 0;
-      if (couponCode) {
-        coupon = await tx.coupon.findUnique({ where: { code: String(couponCode).trim().toUpperCase() } });
-        const now = new Date();
-        const withinLimit = coupon && (coupon.usageLimit == null || coupon.usedCount < coupon.usageLimit);
-        const meetsMin = coupon && (!coupon.minAmount || total >= coupon.minAmount);
-        if (coupon && coupon.isActive && coupon.validFrom <= now && coupon.validTo >= now && withinLimit && meetsMin) {
-          if (coupon.type === 'PERCENT') discount = Math.min(total * (coupon.value / 100), coupon.maxDiscount || Infinity);
-          else discount = Math.min(coupon.value, total);
-          if (discount > 0) {
-            coupon = await tx.coupon.update({ where: { id: coupon.id }, data: { usedCount: { increment: 1 } } });
-          } else {
-            coupon = null;
-          }
-        } else {
-          coupon = null;
+      if (couponCode && String(couponCode).trim()) {
+        const evalRes = await evaluateCoupon(tx, couponCode, total);
+        coupon = evalRes.coupon;
+        discount = evalRes.discount;
+        if (coupon && discount > 0) {
+          coupon = await tx.coupon.update({ where: { id: coupon.id }, data: { usedCount: { increment: 1 } } });
         }
       }
       const finalAmount = Math.max(0, total - discount);
@@ -149,7 +162,14 @@ router.get('/me', authRequired, requireRole('CUSTOMER'), async (req, res) => {
   await reassignStaleBookings();
   const bookings = await prisma.booking.findMany({
     where: { customerId: req.user.userId },
-    include: { shop: true, mistri: { select: { id: true, name: true } }, services: { include: { service: true } }, payment: true, timeSlot: true },
+    include: {
+      shop: { select: { id: true, name: true, address: true, photoUrl: true, rating: true, category: true } },
+      mistri: { select: { id: true, name: true } },
+      services: { include: { service: true } },
+      payment: true,
+      timeSlot: true,
+      review: { select: { id: true, rating: true, comment: true } },
+    },
     orderBy: { createdAt: 'desc' },
   });
   res.json(bookings);
@@ -204,15 +224,12 @@ router.post('/:id/accept', authRequired, requireRole('OWNER'), async (req, res) 
   if (!booking || booking.shop.ownerId !== req.user.userId) return res.status(403).json({ error: 'Forbidden' });
   if (['REJECTED', 'CANCELLED', 'COMPLETED'].includes(booking.status)) return res.status(400).json({ error: 'Booking is not active' });
   const updated = await prisma.booking.update({ where: { id: req.params.id }, data: { status: 'ACCEPTED', reassignAt: null } });
-  await prisma.notification.create({
-    data: {
-      userId: booking.customerId,
-      title: booking.shop.name,
-      body: `Your booking was accepted${booking.mistri ? ' and assigned to ' + booking.mistri.name : ''}.`,
-      type: 'BOOKING',
-      category: 'BOOKING',
-      data: { bookingId: booking.id },
-    },
+  await createNotification(prisma, booking.customerId, {
+    title: booking.shop.name,
+    body: `Your booking was accepted${booking.mistri ? ' and assigned to ' + booking.mistri.name : ''}.`,
+    type: 'BOOKING',
+    category: 'BOOKING',
+    data: { bookingId: booking.id },
   });
   let sms = null;
   try {
@@ -231,7 +248,7 @@ router.post('/:id/reject', authRequired, requireRole('OWNER'), async (req, res) 
     if (booking.timeSlotId) await tx.timeSlot.update({ where: { id: booking.timeSlotId }, data: { isBooked: false } });
     await clearReminders(tx, booking.id);
   });
-  await prisma.notification.create({ data: { userId: booking.customerId, title: 'Booking rejected', body: 'Your booking was rejected', type: 'BOOKING', category: 'BOOKING', data: { bookingId: booking.id } } });
+  await createNotification(prisma, booking.customerId, { title: 'Booking rejected', body: 'Your booking was rejected', type: 'BOOKING', category: 'BOOKING', data: { bookingId: booking.id } });
   res.json({ ok: true });
 });
 
@@ -246,7 +263,7 @@ router.post('/:id/cancel', authRequired, requireRole('CUSTOMER'), async (req, re
     await clearReminders(tx, booking.id);
   });
   const shop = await prisma.shop.findUnique({ where: { id: booking.shopId } });
-  if (shop) await prisma.notification.create({ data: { userId: shop.ownerId, title: 'Booking cancelled', body: 'A booking was cancelled', type: 'BOOKING', category: 'BOOKING', data: { bookingId: booking.id } } });
+  if (shop) await createNotification(prisma, shop.ownerId, { title: 'Booking cancelled', body: 'A booking was cancelled', type: 'BOOKING', category: 'BOOKING', data: { bookingId: booking.id } });
   res.json({ ok: true });
 });
 

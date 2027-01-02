@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { showAlert } from '../alert';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView, Platform, KeyboardAvoidingView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useLang } from '../i18n';
@@ -27,7 +28,8 @@ function formatTime(str) {
 }
 
 export default function BookingScreen({ route, navigation }) {
-  const { t } = useLang();
+  const insets = useSafeAreaInsets();
+  const { t, lang } = useLang();
   const { shopId } = route.params || {};
   const [step, setStep] = useState('services');
   const [shop, setShop] = useState(null);
@@ -45,8 +47,18 @@ export default function BookingScreen({ route, navigation }) {
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [slotId, setSlotId] = useState(route.params?.slotId || null);
   const [couponCode, setCouponCode] = useState('');
+  const [couponApplied, setCouponApplied] = useState(null);
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [method, setMethod] = useState('CASH');
   const [submitting, setSubmitting] = useState(false);
+
+  const selectedServices = services.filter(s => selectedIds.includes(s.id));
+  const subtotal = selectedServices.reduce((sum, s) => sum + Number(s.price || 0), 0);
+  const totalDuration = selectedServices.reduce((sum, s) => sum + (s.durationMin || 30), 0) || 30;
+  const discount = couponApplied ? Math.min(couponApplied.discount || 0, subtotal) : 0;
+  const finalPayable = Math.max(0, subtotal - discount);
+  const selectedSlot = slots.find(s => s.id === slotId);
+  const shopName = shop?.name || route.params?.shopName || '';
 
   useEffect(() => {
     (async () => {
@@ -67,19 +79,30 @@ export default function BookingScreen({ route, navigation }) {
     (async () => {
       setLoadingSlots(true);
       try {
-        const sl = await api('/slots?shopId=' + shopId + '&date=' + date);
+        const sl = await api('/slots?shopId=' + shopId + '&date=' + date + '&durationMin=' + totalDuration);
         setSlots(sl);
         setSlotId(prev => (sl.some(s => s.id === prev && !s.isFull) ? prev : null));
       } catch (e) { setSlots([]); }
       finally { setLoadingSlots(false); }
     })();
-  }, [date, shopId]);
+  }, [date, shopId, totalDuration]);
 
-  const selectedServices = services.filter(s => selectedIds.includes(s.id));
-  const subtotal = selectedServices.reduce((sum, s) => sum + Number(s.price || 0), 0);
-  const totalDuration = selectedServices.reduce((sum, s) => sum + (s.durationMin || 30), 0) || 30;
-  const selectedSlot = slots.find(s => s.id === slotId);
-  const shopName = shop?.name || route.params?.shopName || '';
+  async function applyCoupon() {
+    const code = couponCode.trim().toUpperCase();
+    if (!code) { setCouponApplied(null); return; }
+    setApplyingCoupon(true);
+    try {
+      const res = await api('/bookings/validate-coupon', {
+        method: 'POST',
+        body: JSON.stringify({ couponCode: code, total: subtotal }),
+      });
+      setCouponApplied(res);
+      showAlert('Coupon Applied', `You saved ₹${res.discount}!`);
+    } catch (e) {
+      setCouponApplied(null);
+      showAlert('Coupon', e.message);
+    } finally { setApplyingCoupon(false); }
+  }
 
   function toggleService(id) {
     setSelectedIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
@@ -101,7 +124,7 @@ export default function BookingScreen({ route, navigation }) {
           date,
           startTime: selectedSlot.startTime,
           serviceIds: selectedIds,
-          couponCode: couponCode.trim() || undefined,
+          couponCode: (couponApplied?.code || couponCode.trim()) || undefined,
           notes: notes.trim() || undefined,
           paymentMethod: method,
         }),
@@ -118,7 +141,7 @@ export default function BookingScreen({ route, navigation }) {
   const stepIndex = step === 'services' ? 0 : step === 'schedule' ? 1 : 2;
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHeader navigation={navigation} brand gradient={brandGradient} onBack={handleBack} />
 
       <View style={styles.progressRow}>
@@ -130,7 +153,7 @@ export default function BookingScreen({ route, navigation }) {
         })}
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: Math.max(insets.bottom + 24, 32) }} showsVerticalScrollIndicator={false}>
         {loading ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.orange} /> : null}
 
         {!loading && step === 'services' ? (
@@ -149,7 +172,8 @@ export default function BookingScreen({ route, navigation }) {
                     {checked ? <Ionicons name="checkmark" size={16} color="#fff" /> : null}
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.svcRowName}>{s.name}</Text>
+                    <Text style={styles.svcRowName}>{lang === 'hi' && s.nameHi ? s.nameHi : s.name}</Text>
+                    {s.description ? <Text style={styles.svcRowDesc} numberOfLines={2}>{s.description}</Text> : null}
                     <Text style={styles.svcRowDur}>{s.durationMin || 30} {t('min')}</Text>
                   </View>
                   <Text style={styles.svcRowPrice}>₹ {Number(s.price) % 1 === 0 ? Number(s.price) : Number(s.price).toFixed(2)}</Text>
@@ -199,9 +223,7 @@ export default function BookingScreen({ route, navigation }) {
             <Text style={styles.sub}>{t('chooseDateSub')}</Text>
 
             <View style={styles.monthRow}>
-              <Ionicons name="chevron-back" size={17} color="#B4BDB6" />
               <Text style={styles.monthText}>{monthLabel}</Text>
-              <Ionicons name="chevron-forward" size={17} color="#B4BDB6" />
             </View>
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
@@ -230,14 +252,22 @@ export default function BookingScreen({ route, navigation }) {
                 {slots.map((s, i) => {
                   const active = slotId === s.id;
                   const full = !!s.isFull;
+                  const free = s.freeCount ?? (full ? 0 : 1);
+                  const total = s.totalCount ?? Math.max(free, 1);
+                  const low = !full && total > 1 && free / total <= 0.5;
                   return (
                     <Reveal key={s.id} delay={Math.min(i, 14) * 28} from="zoom" style={styles.slotWrap}>
                     <PressScale
-                      style={[styles.slotChip, active && styles.slotChipActive, full && styles.slotChipFull]}
+                      style={[
+                        styles.slotChip,
+                        low && styles.slotChipLow,
+                        full && styles.slotChipFull,
+                        active && styles.slotChipActive,
+                      ]}
                       activeScale={full ? 1 : 0.93}
                       onPress={() => { if (!full) setSlotId(s.id); }}
                     >
-                      <Text style={[styles.slotText, active && styles.dayTextLight, full && styles.slotTextFull]}>
+                      <Text style={[styles.slotText, low && styles.slotTextLow, full && styles.slotTextFull, active && styles.dayTextLight]}>
                         {full ? t('slotFull') : formatTime(s.startTime)}
                       </Text>
                       {active ? <Ionicons name="checkmark" size={13} color="#fff" /> : null}
@@ -247,8 +277,9 @@ export default function BookingScreen({ route, navigation }) {
                 })}
               </View>
               <View style={styles.legendRow}>
-                <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#fff', borderColor: colors.line, borderWidth: 1.2 }]} /><Text style={styles.legendText}>{t('available')}</Text></View>
-                <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#F1E4E4' }]} /><Text style={styles.legendText}>{t('slotFull')}</Text></View>
+                <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: colors.greenSoft, borderColor: '#C4E0BE', borderWidth: 1.2 }]} /><Text style={styles.legendText}>{t('available')}</Text></View>
+                <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#FFF8E1', borderColor: '#F3DF9A', borderWidth: 1.2 }]} /><Text style={styles.legendText}>Few left</Text></View>
+                <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#FDECEC', borderColor: '#F3C4C2', borderWidth: 1.2 }]} /><Text style={styles.legendText}>{t('slotFull')}</Text></View>
               </View>
               </>
             )}
@@ -326,12 +357,22 @@ export default function BookingScreen({ route, navigation }) {
                 <TextInput
                   style={styles.couponInput}
                   value={couponCode}
-                  onChangeText={setCouponCode}
+                  onChangeText={v => { setCouponCode(v); if (couponApplied) setCouponApplied(null); }}
                   placeholder={t('couponCode')}
                   placeholderTextColor="#8B978E"
                   autoCapitalize="characters"
                 />
+                <TouchableOpacity style={styles.applyCouponBtn} onPress={applyCoupon} disabled={applyingCoupon}>
+                  {applyingCoupon ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.applyCouponText}>Apply</Text>}
+                </TouchableOpacity>
               </View>
+
+              {discount > 0 ? (
+                <View style={[styles.billRow, { marginTop: 8, marginBottom: 0 }]}>
+                  <Text style={[styles.billLabel, { color: colors.greenDeep }]}>Coupon Discount ({couponApplied?.code})</Text>
+                  <Text style={[styles.billValue, { color: colors.greenDeep }]}>-₹{discount}</Text>
+                </View>
+              ) : null}
 
               <Text style={styles.methodLabel}>{t('paymentMethod')}</Text>
               <View style={styles.methodRow}>
@@ -344,11 +385,14 @@ export default function BookingScreen({ route, navigation }) {
                   );
                 })}
               </View>
+              {method !== 'CASH' ? (
+                <Text style={styles.methodHint}>Pay via {method} directly to the technician / shop after service.</Text>
+              ) : null}
 
               <View style={styles.billDivider} />
               <View style={styles.totalRow}>
                 <Text style={styles.totalPayable}>{t('totalPayable')}</Text>
-                <Text style={styles.totalBig}>₹{subtotal}</Text>
+                <Text style={styles.totalBig}>₹{finalPayable}</Text>
               </View>
             </Reveal>
 
@@ -372,7 +416,7 @@ export default function BookingScreen({ route, navigation }) {
           </Reveal>
         ) : null}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -393,6 +437,7 @@ const styles = StyleSheet.create({
   checkbox: { width: 25, height: 25, borderRadius: 8, borderWidth: 2, borderColor: '#C9D2CB', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
   checkboxOn: { backgroundColor: colors.green, borderColor: colors.green },
   svcRowName: { fontSize: 14, fontWeight: '800', color: colors.ink },
+  svcRowDesc: { fontSize: 11, color: colors.muted, marginTop: 2, lineHeight: 15 },
   svcRowDur: { fontSize: 10.5, color: colors.muted, marginTop: 1 },
   svcRowPrice: { fontSize: 14.5, fontWeight: '900', color: colors.orangeDeep },
   totalCard: {
@@ -421,12 +466,14 @@ const styles = StyleSheet.create({
   slotGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   slotWrap: { width: '31.5%' },
   slotChip: {
-    width: '100%', paddingVertical: 11, borderRadius: 12, borderWidth: 1.4, borderColor: colors.line,
-    backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4,
+    width: '100%', paddingVertical: 11, borderRadius: 12, borderWidth: 1.4, borderColor: '#C4E0BE',
+    backgroundColor: colors.greenSoft, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4,
   },
+  slotChipLow: { backgroundColor: '#FFF8E1', borderColor: '#F3DF9A' },
   slotChipActive: { backgroundColor: colors.orange, borderColor: colors.orange },
-  slotChipFull: { backgroundColor: '#F1E4E4', borderColor: '#E4CCCC' },
-  slotText: { fontSize: 12, fontWeight: '800', color: colors.ink },
+  slotChipFull: { backgroundColor: '#FDECEC', borderColor: '#F3C4C2' },
+  slotText: { fontSize: 12, fontWeight: '800', color: colors.greenDeep },
+  slotTextLow: { color: '#8A6400' },
   slotTextFull: { color: '#B04A4A', fontSize: 11, letterSpacing: 0.4 },
   legendRow: { flexDirection: 'row', gap: 16, marginTop: 12 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
@@ -460,6 +507,9 @@ const styles = StyleSheet.create({
     borderRadius: 11, paddingHorizontal: 10, height: 42, marginTop: 4,
   },
   couponInput: { flex: 1, fontSize: 12.5, color: colors.ink, paddingVertical: 0 },
+  applyCouponBtn: { backgroundColor: colors.orange, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+  applyCouponText: { color: '#fff', fontSize: 11.5, fontWeight: '900' },
+  methodHint: { fontSize: 11, color: colors.muted, marginTop: 6, fontWeight: '600' },
   methodLabel: { fontSize: 10.5, fontWeight: '800', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4, marginTop: 12, marginBottom: 6 },
   methodRow: { flexDirection: 'row', gap: 8 },
   methodChip: { flex: 1, paddingVertical: 9, borderRadius: 11, borderWidth: 1.2, borderColor: colors.line, alignItems: 'center', backgroundColor: '#fff' },

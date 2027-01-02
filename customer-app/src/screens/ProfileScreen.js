@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { showAlert } from '../alert';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useAuth } from '../auth';
@@ -45,7 +45,7 @@ export default function ProfileScreen({ navigation }) {
       if (!locationLabel && loc.label) setLocationLabel(loc.label);
       if (!lat && loc.lat != null) setLat(String(loc.lat));
       if (!lng && loc.lng != null) setLng(String(loc.lng));
-      if (!radius && loc.radiusKm != null) setRadius(String(loc.radiusKm));
+      if (loc.radiusKm != null) setRadius(String(loc.radiusKm));
     })();
   }, [isOwner]);
 
@@ -79,7 +79,7 @@ export default function ProfileScreen({ navigation }) {
   }
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHeader navigation={navigation} title={t('profileTitle')} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
         <Reveal from="zoom" duration={460} style={styles.heroCard}>
@@ -177,7 +177,7 @@ export default function ProfileScreen({ navigation }) {
         </Reveal>
       </ScrollView>
       <BottomNav navigation={navigation} active="profile" owner={isOwner} />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

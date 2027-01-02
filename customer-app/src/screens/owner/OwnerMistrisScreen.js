@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { showAlert } from '../../alert';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, TextInput, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, TextInput, ScrollView, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
@@ -22,6 +23,7 @@ function shortTime(str) {
 const EMPTY_FORM = { name: '', phone: '', startTime: '10:00', endTime: '19:00', breakStart: '', breakEnd: '', bufferMin: '30' };
 
 export default function OwnerMistrisScreen({ route, navigation }) {
+  const insets = useSafeAreaInsets();
   const { t } = useLang();
   const { shopId, shopName } = route.params || {};
   const [mistris, setMistris] = useState([]);
@@ -144,7 +146,7 @@ export default function OwnerMistrisScreen({ route, navigation }) {
   return (
     <View style={styles.container}>
       <ScreenHeader navigation={navigation} title={t('mistris')} subtitle={shopName} />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 30 }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: Platform.OS !== 'web' ? Math.max(insets.bottom + 20, 30) : 30 }} showsVerticalScrollIndicator={false}>
         <GradientButton
           label={formOpen ? t('cancel') : t('addMistri')}
           icon={formOpen ? 'close' : 'add'}
@@ -181,15 +183,37 @@ export default function OwnerMistrisScreen({ route, navigation }) {
               </TouchableOpacity>
             </View>
             <View style={styles.slotGrid}>
-              {slots.length === 0 ? <Text style={styles.hint}>No slots for this date</Text> : slots.map(sl => (
-                <View key={sl.startTime} style={[styles.slotChip, sl.status === 'FULL' && styles.slotChipFull]}>
-                  <Text style={[styles.slotTime, sl.status === 'FULL' && { color: colors.red }]}>{shortTime(sl.startTime)}</Text>
-                  <Text style={[styles.slotCount, sl.status === 'FULL' && { color: colors.red }]}>
-                    {sl.status === 'FULL' ? 'FULL' : `${sl.freeCount} free`}
-                  </Text>
-                </View>
-              ))}
+              {slots.length === 0 ? <Text style={styles.hint}>No slots for this date</Text> : slots.map(sl => {
+                const free = sl.freeCount ?? (sl.status === 'FULL' ? 0 : 1);
+                const total = sl.totalCount ?? Math.max(free, 1);
+                const isFull = sl.status === 'FULL' || free === 0;
+                const isLow = !isFull && total > 1 && free / total <= 0.5;
+                return (
+                  <View
+                    key={sl.startTime}
+                    style={[
+                      styles.slotChip,
+                      isLow && styles.slotChipLow,
+                      isFull && styles.slotChipFull,
+                    ]}
+                  >
+                    <Text style={[styles.slotTime, isLow && { color: '#8A6400' }, isFull && { color: colors.red }]}>
+                      {shortTime(sl.startTime)}
+                    </Text>
+                    <Text style={[styles.slotCount, isLow && { color: '#8A6400' }, isFull && { color: colors.red }]}>
+                      {isFull ? 'FULL' : `${free}/${total} free`}
+                    </Text>
+                  </View>
+                );
+              })}
             </View>
+            {slots.length > 0 ? (
+              <View style={styles.slotLegend}>
+                <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: colors.greenSoft, borderColor: '#C4E0BE' }]} /><Text style={styles.legendText}>Available</Text></View>
+                <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#FFF8E1', borderColor: '#F3DF9A' }]} /><Text style={styles.legendText}>Limited</Text></View>
+                <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#FDECEC', borderColor: '#F3C4C2' }]} /><Text style={styles.legendText}>Full</Text></View>
+              </View>
+            ) : null}
           </View>
         ) : null}
 
@@ -353,7 +377,12 @@ const styles = StyleSheet.create({
     minWidth: '31%', flexGrow: 1, backgroundColor: colors.greenSoft, borderWidth: 1,
     borderColor: '#C4E0BE', borderRadius: 10, paddingVertical: 7, paddingHorizontal: 8, alignItems: 'center',
   },
+  slotChipLow: { backgroundColor: '#FFF8E1', borderColor: '#F3DF9A' },
   slotChipFull: { backgroundColor: '#FDECEC', borderColor: '#F3C4C2' },
   slotTime: { fontSize: 11.5, fontWeight: '900', color: colors.greenDeep },
   slotCount: { fontSize: 10, fontWeight: '700', color: colors.green, marginTop: 1 },
+  slotLegend: { flexDirection: 'row', gap: 14, marginTop: 10 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legendDot: { width: 11, height: 11, borderRadius: 4, borderWidth: 1 },
+  legendText: { fontSize: 10.5, fontWeight: '700', color: colors.muted },
 });

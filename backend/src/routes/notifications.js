@@ -25,6 +25,12 @@ router.get('/unread-count', authRequired, async (req, res) => {
   res.json({ count });
 });
 
+router.post('/register-token', authRequired, async (req, res) => {
+  const pushToken = req.body?.pushToken ? String(req.body.pushToken).trim() : null;
+  await prisma.user.update({ where: { id: req.user.userId }, data: { pushToken } });
+  res.json({ ok: true });
+});
+
 router.post('/read-all', authRequired, async (req, res) => {
   await prisma.notification.updateMany({
     where: { userId: req.user.userId, AND: [dueFilter()] },

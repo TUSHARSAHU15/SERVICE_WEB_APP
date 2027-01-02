@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { showAlert } from '../alert';
-import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Image, ActivityIndicator, Alert, Platform } from 'react-native';
+import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Image, ActivityIndicator, Alert, Platform, KeyboardAvoidingView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { api, apiForm, fileUrl } from '../api';
@@ -11,6 +12,7 @@ import ScreenHeader from '../components/ScreenHeader';
 import { Reveal, PressScale } from '../components/Anim';
 
 export default function ChatScreen({ route, navigation }) {
+  const insets = useSafeAreaInsets();
   const { chatId, title } = route.params;
   const { user } = useAuth();
   const { t } = useLang();
@@ -79,7 +81,7 @@ export default function ChatScreen({ route, navigation }) {
   }
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScreenHeader
         navigation={navigation}
         title={title || t('chat')}
@@ -113,7 +115,7 @@ export default function ChatScreen({ route, navigation }) {
           </View>
         }
       />
-      <Reveal from="down" duration={360} style={styles.inputBar}>
+      <Reveal from="down" duration={360} style={[styles.inputBar, Platform.OS !== 'web' && { paddingBottom: Math.max(insets.bottom + 8, 12) }]}>
         <PressScale style={styles.photoBtn} onPress={sendPhoto} activeScale={0.9}>
           <Ionicons name="camera" size={21} color={colors.orange} />
         </PressScale>
@@ -129,7 +131,7 @@ export default function ChatScreen({ route, navigation }) {
           <Ionicons name="send" size={18} color="#fff" />
         </PressScale>
       </Reveal>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

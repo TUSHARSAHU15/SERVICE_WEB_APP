@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { showAlert } from '../alert';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, Linking, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
+import { api } from '../api';
+import OsmMapPicker from './OsmMapPicker';
 
 // Build a short, readable area name from the reverse-geocode result.
 function shortArea(data) {
@@ -21,24 +23,44 @@ async function reverseGeocode(lat, lng) {
   try {
     const res = await fetch(url, { headers: { Accept: 'application/json' } });
     const data = await res.json();
-    return shortArea(data);
-  } catch (e) {
-    return null;
+    const label = shortArea(data);
+    if (label) return label;
+  } catch (e) { /* fall through to native geocoder */ }
+
+  if (Platform.OS !== 'web') {
+    try {
+      const [place] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
+      if (place) {
+        const parts = [place.subregion || place.district || place.street, place.city || place.region].filter(Boolean);
+        if (parts.length) return [...new Set(parts)].join(', ');
+      }
+    } catch (e) { /* ignore */ }
   }
+  return null;
 }
 
-async function searchPlaces(query) {
-  const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&q=${encodeURIComponent(query)}`;
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error('Could not search locations');
-  const rows = await res.json();
-  return (Array.isArray(rows) ? rows : []).map((r) => ({
-    id: String(r.place_id),
-    label: shortArea(r) || r.display_name,
-    full: r.display_name,
-    lat: parseFloat(r.lat),
-    lng: parseFloat(r.lon),
-  }));
+async function searchAndResolveLocation(query) {
+  if (Platform.OS !== 'web' && !/^https?:\/\//i.test(query)) {
+    try {
+      const geo = await Location.geocodeAsync(query);
+      if (geo && geo.length) {
+        const { latitude, longitude } = geo[0];
+        let label = query;
+        try {
+          const [place] = await Location.reverseGeocodeAsync({ latitude, longitude });
+          if (place) {
+            const parts = [place.subregion || place.district || place.street, place.city || place.region].filter(Boolean);
+            if (parts.length) label = [...new Set(parts)].join(', ');
+          }
+        } catch (e) { /* keep query as label */ }
+        return { label, lat: latitude, lng: longitude };
+      }
+    } catch (e) { /* fall through to backend search */ }
+  }
+
+  const items = await api(`/shops/resolve-location?q=${encodeURIComponent(query)}`);
+  if (Array.isArray(items) && items.length) return items[0];
+  throw new Error('Location not found. Try adding your city or pincode.');
 }
 
 async function getDevicePosition() {
@@ -58,13 +80,19 @@ async function getDevicePosition() {
   return { lat: pos.coords.latitude, lng: pos.coords.longitude };
 }
 
-export default function LocationPicker({ label, lat, lng, onChange, t }) {
+export async function detectCurrentLocation() {
+  const pos = await getDevicePosition();
+  const label = await reverseGeocode(pos.lat, pos.lng);
+  return { label: label || 'Nearby area', lat: pos.lat, lng: pos.lng };
+}
+
+export default function LocationPicker({ label, lat, lng, onChange, t, autoDetect = true }) {
   const [area, setArea] = useState(label || '');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
-  const [results, setResults] = useState([]);
+  const [showMap, setShowMap] = useState(false);
 
   const curLat = (lat != null && lat !== '' && !isNaN(Number(lat))) ? Number(lat) : null;
   const curLng = (lng != null && lng !== '' && !isNaN(Number(lng))) ? Number(lng) : null;
@@ -76,86 +104,78 @@ export default function LocationPicker({ label, lat, lng, onChange, t }) {
       const pos = await getDevicePosition();
       const name = (await reverseGeocode(pos.lat, pos.lng)) || area || label || (t ? t('nearbyArea') : 'Nearby area');
       setArea(name);
-      setResults([]);
       onChange({ label: name, lat: pos.lat, lng: pos.lng });
     } catch (e) {
       setFailed(true);
-      if (showErr) showAlert('Location', e.message || 'Could not get location. Try searching your area below.');
+      if (showErr) showAlert('Location', e.message || 'Could not get location. Paste a Google Maps link below.');
     } finally {
       setBusy(false);
     }
   }
 
-  async function doSearch() {
+  async function applySearch() {
     const q = query.trim();
-    if (!q) return;
+    if (!q) return showAlert('Location', 'Enter a city, area or pincode');
     setSearching(true);
     try {
-      const items = await searchPlaces(q);
-      setResults(items);
-      if (!items.length) showAlert('Location', 'No matching area found. Try adding city or pincode.');
+      const item = await searchAndResolveLocation(q);
+      setArea(item.label);
+      setQuery('');
+      setFailed(false);
+      onChange({ label: item.label, lat: item.lat, lng: item.lng, autoSave: true });
     } catch (e) {
-      showAlert('Location', e.message || 'Search failed');
+      showAlert('Location', e.message || 'Location not found');
     } finally {
       setSearching(false);
     }
   }
 
-  function pickResult(item) {
-    setArea(item.label);
-    setResults([]);
+  async function handleMapPick(pickedLat, pickedLng) {
     setFailed(false);
-    onChange({ label: item.label, lat: item.lat, lng: item.lng });
+    const name = (await reverseGeocode(pickedLat, pickedLng)) || (t ? t('nearbyArea') : 'Selected spot');
+    setArea(name);
+    onChange({ label: name, lat: pickedLat, lng: pickedLng });
   }
 
   useEffect(() => {
-    if (curLat == null || curLng == null) detect(false);
+    if (autoDetect && (curLat == null || curLng == null)) detect(false);
   }, []);
 
   useEffect(() => {
     if (label && label !== area) setArea(label);
   }, [label]);
 
-  const mapSrc = (curLat != null && curLng != null)
-    ? `https://maps.google.com/maps?q=${curLat},${curLng}&z=14&output=embed`
-    : null;
-
   const statusText = busy
     ? (t ? t('areaDetecting') : 'Detecting area from your location…')
     : failed
-      ? (t ? t('areaFetchFailed') : 'Could not detect GPS. Search your area below.')
+      ? (t ? t('areaFetchFailed') : 'Could not detect GPS. Search or pick on map.')
       : (t ? t('areaFetched') : 'Location selected');
 
   return (
     <View>
-      <Text style={styles.label}>Search area or city</Text>
+      <TouchableOpacity style={styles.gpsBtn} onPress={() => detect(true)} disabled={busy}>
+        {busy ? <ActivityIndicator color="#fff" size="small" /> : <Ionicons name="locate" size={18} color="#fff" />}
+        <Text style={styles.gpsBtnText}>{busy ? 'Detecting your location…' : 'Use Current GPS Location'}</Text>
+      </TouchableOpacity>
+
+      <Text style={styles.label}>Or search city, area or pincode</Text>
       <View style={styles.searchRow}>
         <TextInput
           style={styles.searchInput}
           value={query}
           onChangeText={setQuery}
-          placeholder="Enter area, city or pincode"
+          placeholder="e.g. Sector 10 Bhilai, or 490006"
           placeholderTextColor="#8B978E"
+          autoCapitalize="words"
           returnKeyType="search"
-          onSubmitEditing={doSearch}
+          onSubmitEditing={applySearch}
         />
-        <TouchableOpacity style={styles.searchBtn} onPress={doSearch} disabled={searching}>
+        <TouchableOpacity style={styles.searchBtn} onPress={applySearch} disabled={searching}>
           {searching ? <ActivityIndicator color="#fff" size="small" /> : <Ionicons name="search" size={17} color="#fff" />}
         </TouchableOpacity>
       </View>
 
-      {results.length > 0 && (
-        <View style={styles.resultsBox}>
-          {results.map((r) => (
-            <TouchableOpacity key={r.id} style={styles.resultRow} onPress={() => pickResult(r)}>
-              <Ionicons name="location-outline" size={16} color="#2E9B4F" />
-              <Text style={styles.resultText} numberOfLines={2}>{r.full}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
-
-      <Text style={styles.label}>{t ? t('areaName') : 'Area name'}</Text>
+      <Text style={styles.label}>{t ? t('areaName') : 'Selected Area'}</Text>
       <View style={styles.areaCard}>
         <View style={styles.areaIco}>
           <Ionicons name="location" size={18} color="#2E9B4F" />
@@ -166,38 +186,28 @@ export default function LocationPicker({ label, lat, lng, onChange, t }) {
           </Text>
           <Text style={[styles.areaSub, failed && { color: '#C0392B' }]} numberOfLines={2}>{statusText}</Text>
         </View>
-        <TouchableOpacity
-          style={styles.refreshBtn}
-          onPress={() => detect(true)}
-          disabled={busy}
-          accessibilityLabel={t ? t('refreshLocation') : 'Refresh location'}
-        >
-          {busy ? <ActivityIndicator color="#fff" size="small" /> : <Ionicons name="locate" size={18} color="#fff" />}
-        </TouchableOpacity>
       </View>
 
-      {Platform.OS === 'web' && mapSrc ? (
-        <View style={styles.mapWrap}>
-          <iframe title="map" src={mapSrc} style={{ width: '100%', height: '100%', border: 0 }} loading="lazy" />
-        </View>
-      ) : null}
+      <TouchableOpacity style={styles.mapToggleBtn} onPress={() => setShowMap((v) => !v)}>
+        <Ionicons name="map-outline" size={16} color="#2E9B4F" />
+        <Text style={styles.openMapText}>{showMap ? 'Hide Interactive Map' : 'Pick Exact Spot on Map (OpenStreetMap)'}</Text>
+        <Ionicons name={showMap ? 'chevron-up' : 'chevron-down'} size={16} color="#2E9B4F" />
+      </TouchableOpacity>
 
-      {Platform.OS !== 'web' && mapSrc ? (
-        <TouchableOpacity style={styles.openMapBtn} onPress={() => Linking.openURL(`https://www.google.com/maps?q=${curLat},${curLng}`)}>
-          <Ionicons name="map-outline" size={16} color="#2E9B4F" />
-          <Text style={styles.openMapText}>Open in Google Maps</Text>
-        </TouchableOpacity>
-      ) : null}
-
-      {curLat != null && curLng != null ? (
-        <Text style={styles.coords}>{Number(curLat).toFixed(5)}, {Number(curLng).toFixed(5)}</Text>
+      {showMap ? (
+        <OsmMapPicker lat={curLat} lng={curLng} onPick={handleMapPick} height={220} />
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  label: { fontWeight: '800', marginTop: 10, marginBottom: 5, color: '#5F6F63', fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.4 },
+  gpsBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    backgroundColor: '#2E9B4F', borderRadius: 14, paddingVertical: 13, marginTop: 2,
+  },
+  gpsBtnText: { color: '#fff', fontSize: 13.5, fontWeight: '900' },
+  label: { fontWeight: '800', marginTop: 16, marginBottom: 7, color: '#5F6F63', fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.4 },
   searchRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   searchInput: {
     flex: 1, height: 42, borderWidth: 1.4, borderColor: '#E3EAE0', borderRadius: 12,
@@ -205,7 +215,7 @@ const styles = StyleSheet.create({
   },
   searchBtn: { width: 42, height: 42, borderRadius: 12, backgroundColor: '#F58220', alignItems: 'center', justifyContent: 'center' },
   resultsBox: {
-    marginTop: 6, borderWidth: 1, borderColor: '#E3EAE0', borderRadius: 12,
+    marginTop: 8, maxHeight: 180, borderWidth: 1, borderColor: '#E3EAE0', borderRadius: 12,
     backgroundColor: '#fff', overflow: 'hidden',
   },
   resultRow: {
@@ -221,8 +231,11 @@ const styles = StyleSheet.create({
   areaName: { fontSize: 14, fontWeight: '800', color: '#1C2B20' },
   areaSub: { fontSize: 10.5, color: '#5F6F63', marginTop: 2, fontWeight: '600' },
   refreshBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#2E9B4F', alignItems: 'center', justifyContent: 'center' },
-  mapWrap: { marginTop: 10, height: 160, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: '#E3EAE0' },
-  openMapBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, padding: 10 },
-  openMapText: { color: '#2E9B4F', fontWeight: '800', fontSize: 12.5 },
+  mapToggleBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    marginTop: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12,
+    backgroundColor: '#EAF6EA', borderWidth: 1, borderColor: '#C4E0BE',
+  },
+  openMapText: { color: '#1F7A3B', fontWeight: '800', fontSize: 12.5 },
   coords: { marginTop: 6, fontSize: 10.5, color: '#5F6F63', fontWeight: '600' },
 });

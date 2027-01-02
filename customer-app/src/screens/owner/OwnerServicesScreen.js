@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { showAlert } from '../../alert';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, TextInput, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, TextInput, ScrollView, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
 import { useLang } from '../../i18n';
@@ -10,6 +11,7 @@ import { GradientButton } from '../../components/UI';
 import { Reveal } from '../../components/Anim';
 
 export default function OwnerServicesScreen({ route, navigation }) {
+  const insets = useSafeAreaInsets();
   const { t } = useLang();
   const { shopId, shopName } = route.params;
   const [services, setServices] = useState([]);
@@ -88,7 +90,7 @@ export default function OwnerServicesScreen({ route, navigation }) {
   return (
     <View style={styles.container}>
       <ScreenHeader navigation={navigation} title={t('services')} subtitle={shopName} />
-      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: Platform.OS !== 'web' ? Math.max(insets.bottom + 20, 24) : 24 }} showsVerticalScrollIndicator={false}>
         <GradientButton
           label={showForm ? t('cancel') : t('addService')}
           icon={showForm ? 'close' : 'add'}

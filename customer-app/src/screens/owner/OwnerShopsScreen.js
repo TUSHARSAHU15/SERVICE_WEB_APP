@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { showAlert } from '../../alert';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, TextInput, ScrollView, Image, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
@@ -32,6 +33,7 @@ async function requestShopGps() {
 }
 
 export default function OwnerShopsScreen({ navigation }) {
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { t } = useLang();
   const [shops, setShops] = useState([]);
@@ -201,7 +203,7 @@ export default function OwnerShopsScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <ScreenHeader navigation={navigation} title={t('myShops')} />
-      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: Platform.OS !== 'web' ? Math.max(insets.bottom + 20, 24) : 24 }} showsVerticalScrollIndicator={false}>
         <GradientButton
           label={showForm ? t('cancel') : t('addShop')}
           icon={showForm ? 'close' : 'add'}

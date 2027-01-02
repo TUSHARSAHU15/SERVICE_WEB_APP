@@ -10,12 +10,13 @@ function toTime(min) { const h = Math.floor(min / 60); const m = min % 60; retur
 // Public shop level slots. One slot is FREE if at least one mistri is free,
 // otherwise it is FULL. Mistri details are not exposed to customers.
 router.get('/', async (req, res) => {
-  const { shopId, date } = req.query;
+  const { shopId, date, durationMin } = req.query;
   if (!shopId || !date) return res.status(400).json({ error: 'shopId and date required' });
   const shop = await prisma.shop.findUnique({ where: { id: shopId } });
   if (!shop) return res.status(404).json({ error: 'Shop not found' });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return res.status(400).json({ error: 'Invalid date' });
-  const { slots } = await getSlotAvailability(shop, date);
+  const dur = durationMin ? Math.max(30, parseInt(durationMin, 10) || 30) : 30;
+  const { slots } = await getSlotAvailability(shop, date, prisma, dur);
   res.json(slots);
 });
 

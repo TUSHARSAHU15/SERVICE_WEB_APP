@@ -1291,6 +1291,24 @@ function renderSettings() {
       <div class="field"><label>AiSensy campaign name</label><input id="set-wa-campaign" value="${s.whatsappCampaign||''}" placeholder="booking_confirm" /></div>
     </div>
     <div class="card">
+      <h3>Push Notifications (Expo / FCM)</h3>
+      <div class="field"><label>Push Notifications</label>
+        <select id="set-push-enabled">
+          <option value="true" ${s.pushEnabled!==false?'selected':''}>Enabled (ON)</option>
+          <option value="false" ${s.pushEnabled===false?'selected':''}>Disabled (OFF)</option>
+        </select>
+      </div>
+      <div class="field"><label>Expo Access Token (Optional — only if Enhanced Push Security is enabled on expo.dev)</label>
+        <input id="set-expo-token" type="password" autocomplete="off" placeholder="${s.hasExpoAccessToken?'Saved (leave blank to keep)':'Optional Expo access token'}" />
+      </div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:10px">Registered mobile devices: <b>${s.pushRegisteredUsers||0}</b></div>
+      <div class="toolbar">
+        <input id="set-test-push-phone" placeholder="10-digit number for test push" maxlength="10" />
+        <button class="btn btn-ghost" onclick="sendTestPush()">Send Test Push</button>
+      </div>
+      <p style="color:var(--muted);font-size:12px;line-height:1.6">For Android APKs: place <code>google-services.json</code> inside <code>customer-app/</code> and upload your Firebase FCM V1 Service Account key on <b>expo.dev → Project Credentials</b>.</p>
+    </div>
+    <div class="card">
       <div class="toolbar">
         <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
         <input id="set-test-phone" placeholder="10-digit number for test SMS" maxlength="10" />
@@ -1311,6 +1329,7 @@ function renderSettings() {
 async function saveSettings(){
   const body = {
     channel: document.getElementById('set-channel').value,
+    pushEnabled: document.getElementById('set-push-enabled').value === 'true',
     smsProvider: document.getElementById('set-sms-provider').value,
     msg91SenderId: document.getElementById('set-msg91-sender').value.trim(),
     msg91TemplateId: document.getElementById('set-msg91-template').value.trim(),
@@ -1321,7 +1340,14 @@ async function saveSettings(){
   const f2s = document.getElementById('set-fast2sms').value.trim(); if (f2s) body.fast2smsKey = f2s;
   const m91 = document.getElementById('set-msg91').value.trim(); if (m91) body.msg91Key = m91;
   const wa = document.getElementById('set-wa-key').value.trim(); if (wa) body.whatsappKey = wa;
+  const exp = document.getElementById('set-expo-token').value.trim(); if (exp) body.expoAccessToken = exp;
   try { await api('/admin/settings',{method:'PUT',body:JSON.stringify(body)}); toast('Settings saved','success'); await loadSettings(); }
+  catch(e){ toast(extractErr(e),'error'); }
+}
+async function sendTestPush(){
+  const phone = document.getElementById('set-test-push-phone').value.trim();
+  if (!/^\d{10}$/.test(phone)) { toast('Enter a valid 10-digit number','error'); return; }
+  try { await api('/admin/test-push',{method:'POST',body:JSON.stringify({phone})}); toast('Test push sent','success'); }
   catch(e){ toast(extractErr(e),'error'); }
 }
 async function sendTestSms(){

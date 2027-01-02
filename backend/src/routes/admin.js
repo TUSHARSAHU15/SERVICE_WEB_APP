@@ -5,6 +5,7 @@ const { authRequired, requireRole } = require('../middleware/auth');
 const bcrypt = require('bcryptjs');
 const mistriOps = require('../utils/mistriOps');
 const smsUtils = require('../utils/sms');
+const { sendExpoPush } = require('../utils/notify');
 const { ensureDefaultMistri, getSlotAvailability } = require('../utils/mistri');
 
 // All admin routes require ADMIN
@@ -340,9 +341,14 @@ router.get('/chats', async (req, res) => {
   res.json(chats);
 });
 
-// ---------- Messaging settings (SMS ON / WhatsApp ON) ----------
+// ---------- Messaging settings (SMS ON / WhatsApp ON / Push Notifications) ----------
 router.get('/settings', async (req, res) => {
-  const cfg = await smsUtils.getConfig();
+  const [cfg, pushRows, pushRegisteredUsers] = await Promise.all([
+    smsUtils.getConfig(),
+    prisma.platformSetting.findMany({ where: { key: { in: ['pushEnabled', 'expoAccessToken'] } } }),
+    prisma.user.count({ where: { pushToken: { not: null } } }),
+  ]);
+  const pushMap = Object.fromEntries(pushRows.map((r) => [r.key, r.value]));
   res.json({
     channel: cfg.channel,
     smsProvider: cfg.smsProvider,
@@ -356,6 +362,9 @@ router.get('/settings', async (req, res) => {
     hasWhatsappKey: !!cfg.whatsappKey,
     smsConfigured: smsUtils.smsConfigured(cfg),
     whatsappConfigured: smsUtils.whatsappConfigured(cfg),
+    pushEnabled: pushMap.pushEnabled !== 'false',
+    hasExpoAccessToken: !!pushMap.expoAccessToken,
+    pushRegisteredUsers,
   });
 });
 
@@ -364,6 +373,7 @@ router.put('/settings', async (req, res) => {
     const b = req.body || {};
     const updates = {};
     if (b.channel !== undefined) updates.messageChannel = String(b.channel).toUpperCase() === 'WHATSAPP' ? 'WHATSAPP' : 'SMS';
+    if (b.pushEnabled !== undefined) updates.pushEnabled = b.pushEnabled ? 'true' : 'false';
     if (b.smsProvider !== undefined) {
       const p = String(b.smsProvider).toLowerCase();
       if (!['', 'fast2sms', 'msg91'].includes(p)) return res.status(400).json({ error: 'Invalid SMS provider' });
@@ -378,7 +388,7 @@ router.put('/settings', async (req, res) => {
       if (b[k] !== undefined) updates[k] = String(b[k] || '').trim();
     }
     // API keys: a non-empty value replaces the stored key.
-    for (const k of ['fast2smsKey', 'msg91Key', 'whatsappKey']) {
+    for (const k of ['fast2smsKey', 'msg91Key', 'whatsappKey', 'expoAccessToken']) {
       if (typeof b[k] === 'string' && b[k].trim()) updates[k] = b[k].trim();
     }
     for (const [key, value] of Object.entries(updates)) {
@@ -395,6 +405,20 @@ router.put('/settings', async (req, res) => {
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
+});
+
+router.post('/test-push', async (req, res) => {
+  const phone = String(req.body?.phone || '').trim();
+  if (!/^\d{10}$/.test(phone)) return res.status(400).json({ error: 'Enter a valid 10-digit mobile number' });
+  const user = await prisma.user.findUnique({ where: { phone }, select: { id: true, name: true, pushToken: true } });
+  if (!user) return res.status(404).json({ error: 'No user found for this number' });
+  if (!user.pushToken) return res.status(400).json({ error: 'This user has no registered mobile push token yet (must log in on an APK build)' });
+  const result = await sendExpoPush(prisma, user.id, {
+    title: 'MR. MISTRI Test Push',
+    body: `Hello ${user.name || phone}, push notifications are working!`,
+  }, { force: true });
+  if (!result.ok) return res.status(502).json({ error: result.reason || 'Failed to send push notification' });
+  res.json({ ok: true });
 });
 
 // Admin support: get phone numbers
